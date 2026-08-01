@@ -11,6 +11,7 @@ venv/
 
 # Runtime data
 backend/data/
+backend/media/
 *.db
 
 # Logs
