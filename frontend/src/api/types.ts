@@ -46,11 +46,14 @@ export interface Project {
   speed: number
   has_tts: boolean
   subtitle_style: SubtitleStyle | Record<string, never>
+  status: string
+  messages: ChatMessage[]
   created_at: string
   updated_at: string
 }
 
 export type SSEEvent =
+  | { type: 'started'; project_id: string }
   | { type: 'delta'; content: string }
   | { type: 'done'; project_id?: string; script?: ScriptData; html?: string; url?: string; filename?: string }
   | { type: 'progress'; stage: string; message: string; percent: number; url?: string; filename?: string }

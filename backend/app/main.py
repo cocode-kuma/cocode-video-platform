@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import export, generate, health, projects, tts
 from app.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS, MEDIA_DIR
-from app.core.database import Base, engine
+from app.core.database import Base, engine, ensure_columns
 from app.models import Project  # noqa: F401  确保模型注册
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
@@ -31,3 +31,5 @@ app.include_router(export.router, prefix="/api", tags=["export"])
 @app.on_event("startup")
 def init_db():
     Base.metadata.create_all(bind=engine)
+    # 旧库补列：status / messages（create_all 不会给已存在的表加列）
+    ensure_columns("projects", {"status": "VARCHAR(32) DEFAULT 'idle'", "messages": "TEXT DEFAULT ''"})

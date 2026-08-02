@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import ChatPanel from '../components/ChatPanel'
 import Preview from '../components/Preview'
 import PagesBar from '../components/PagesBar'
@@ -20,18 +20,33 @@ import {
 } from '../api/studio'
 import type { ChatMessage, Page, Project, ScriptData, SubtitleStyle, ThemeKey, TtsAudio, Voice } from '../api/types'
 
+// 会话级随机种子，避免刷新后恢复的消息 id 与新生成的 id 冲突
+const _seed = Math.random().toString(36).slice(2, 8)
 let _uid = 0
-const uid = () => `m${++_uid}`
+const uid = () => `m${_seed}${++_uid}`
 
 type ToolTab = 'voice' | 'subtitle' | 'export'
 
+// 持久化聊天记录时剔除瞬态（streaming 占位）消息与 streaming 标记
+function serializeMessages(ms: ChatMessage[]): unknown[] {
+  return ms
+    .filter((m) => m.kind !== 'status')
+    .map((m) => {
+      const copy: Record<string, unknown> = { ...m }
+      delete copy.streaming
+      return copy
+    })
+}
+
 export default function Studio() {
   const location = useLocation()
-  const initState = location.state as { topic?: string; theme?: ThemeKey; projectId?: string } | null
+  const navigate = useNavigate()
+  const { projectId: urlPid } = useParams()
+  const initState = location.state as { topic?: string; theme?: ThemeKey } | null
 
-  const [projectId, setProjectId] = useState<string | undefined>(initState?.projectId)
+  const [projectId, setProjectId] = useState<string | undefined>(urlPid)
   const [topic, setTopic] = useState(initState?.topic || '')
-  const [theme] = useState<ThemeKey>(initState?.theme || '商务')
+  const [theme, setTheme] = useState<ThemeKey>(initState?.theme || '商务')
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [script, setScript] = useState<ScriptData | null>(null)
@@ -50,12 +65,14 @@ export default function Studio() {
   const [playing, setPlaying] = useState(false)
   const [toolTab, setToolTab] = useState<ToolTab>('voice')
   const [exportState, setExportState] = useState<{ active: boolean; percent: number; message: string; url?: string; filename?: string } | null>(null)
+  const [status, setStatus] = useState('idle')
 
   const streamRef = useRef({ kind: '', text: '' })
   const streamTimer = useRef<number | null>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
-  const startedRef = useRef(false)
-  const saveRef = useRef(false)
+  const startedRef = useRef(false) // 首次自动开跑脚本只触发一次
+  const loadedRef = useRef<string | null>(null) // 已加载/已认领的 projectId，避免重复加载覆盖
+  const readyRef = useRef(false) // React state 与后端项目已同步，允许自动保存
 
   const narrations = useMemo(() => pages.map((p) => p.narration || ''), [pages])
   const audioMap = useMemo(() => {
@@ -69,17 +86,33 @@ export default function Studio() {
     getVoices().then(setVoices).catch(() => {})
   }, [])
 
-  // 加载已有项目
+  // 认领项目：新项目首事件 started 时调用，写入 URL 以便刷新保留
+  function adoptProject(pid: string | undefined) {
+    if (!pid) return
+    setProjectId(pid)
+    loadedRef.current = pid
+    readyRef.current = true
+    if (urlPid !== pid) navigate(`/studio/${pid}`, { replace: true })
+  }
+
+  // 按 URL 加载已有项目（刷新 / 从「我的视频」打开）
   useEffect(() => {
-    if (!initState?.projectId) return
-    getProject(initState.projectId).then((p) => {
+    if (!urlPid) return
+    if (loadedRef.current === urlPid) return
+    loadedRef.current = urlPid
+    readyRef.current = false
+    getProject(urlPid).then((p) => {
       setProjectId(p.id)
       setTopic(p.topic)
       setHtml(p.html)
+      if (p.theme) setTheme(p.theme as ThemeKey)
       const sc = (p.script as ScriptData) || null
       if (sc?.pages) {
         setScript(sc)
         setPages(sc.pages)
+      } else {
+        setScript(null)
+        setPages([])
       }
       if (p.voice) setVoice(p.voice)
       if (p.speed) setSpeed(p.speed)
@@ -87,20 +120,69 @@ export default function Studio() {
         setSubtitleStyle(p.subtitle_style as SubtitleStyle)
       }
       setHasTts(p.has_tts)
-      setMessages([
-        { id: uid(), role: 'assistant', kind: 'text', content: `已打开「${p.title}」。你可以继续对话修改，或直接点选画面编辑。` },
-      ])
+      setStatus(p.status || 'idle')
+      if (Array.isArray(p.messages) && p.messages.length) {
+        setMessages(p.messages as ChatMessage[])
+      } else {
+        setMessages([
+          { id: uid(), role: 'assistant', kind: 'text', content: `已打开「${p.title}」。你可以继续对话修改，或直接点选画面编辑。` },
+        ])
+      }
+      readyRef.current = true
     })
-  }, [initState?.projectId])
+  }, [urlPid])
 
-  // 自动开始脚本生成
+  // 自动开始脚本生成（仅「无 URL 项目 + 来自首页 topic」时触发一次）
   useEffect(() => {
     if (startedRef.current) return
-    if (initState?.topic && !initState?.projectId) {
+    if (initState?.topic && !urlPid) {
       startedRef.current = true
       startScript(initState.topic)
     }
-  }, [initState?.topic, initState?.projectId])
+    // eslint-disable-next-line react-hooks-exhaustive-deps
+  }, [initState?.topic, urlPid])
+
+  // 刷新重连：后端仍在生成时轮询 status，完成后恢复结果（不重复生成）
+  useEffect(() => {
+    if (!projectId) return
+    if (streaming) return // 正常流式中不轮询
+    const s = status || 'idle'
+    if (!s.startsWith('generating')) return
+    const kind = s.replace('generating_', '')
+    const sid = uid()
+    setMessages((ms) => [...ms, { id: sid, role: 'assistant', kind: 'status', content: kind }])
+    beginStream(kind)
+    let cancelled = false
+    const iv = window.setInterval(async () => {
+      if (cancelled) return
+      try {
+        const p = await getProject(projectId)
+        const ps = p.status || 'idle'
+        if (ps === 'idle' || ps === 'error') {
+          cancelled = true
+          window.clearInterval(iv)
+          endStream()
+          setStatus('idle')
+          applyProject(p)
+          setMessages((ms) =>
+            ms.map((m) =>
+              m.id === sid
+                ? { ...m, kind: ps === 'error' ? 'error' : 'text', content: ps === 'error' ? '生成失败，请重试' : '已恢复生成结果 ✓' }
+                : m,
+            ),
+          )
+        }
+      } catch {
+        /* 继续轮询 */
+      }
+    }, 1500)
+    return () => {
+      cancelled = true
+      window.clearInterval(iv)
+      endStream()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, status])
 
   // ---------- 流式辅助 ----------
   function beginStream(kind: string) {
@@ -121,6 +203,7 @@ export default function Studio() {
   // ---------- 脚本生成 ----------
   async function startScript(t: string, feedback?: string) {
     setTopic(t)
+    setStatus('generating_script')
     const sid = uid()
     setMessages((ms) => [
       ...ms,
@@ -130,17 +213,17 @@ export default function Studio() {
     beginStream('script')
     try {
       let doneScript: ScriptData | null = null
-      let donePid: string | undefined
       await streamScript({ topic: t, feedback, theme, projectId }, (e) => {
-        if (e.type === 'delta') onDelta(e.content)
-        else if (e.type === 'done') { doneScript = e.script || null; donePid = e.project_id }
+        if (e.type === 'started') adoptProject(e.project_id)
+        else if (e.type === 'delta') onDelta(e.content)
+        else if (e.type === 'done') doneScript = e.script || null
       })
       endStream()
+      setStatus('idle')
       const sc = doneScript as ScriptData | null
       if (sc) {
         setScript(sc)
         setPages(sc.pages)
-        if (donePid) setProjectId(donePid)
         setMessages((ms) =>
           ms
             .filter((m) => m.kind !== 'script')
@@ -149,6 +232,7 @@ export default function Studio() {
       }
     } catch (err: any) {
       endStream()
+      setStatus('idle')
       setMessages((ms) => [...ms, { id: uid(), role: 'assistant', kind: 'error', content: String(err.message || err) }])
     }
   }
@@ -156,6 +240,7 @@ export default function Studio() {
   // ---------- 确认脚本 -> 生成 HTML ----------
   async function confirmScript() {
     if (!script) return
+    setStatus('generating_html')
     const sid = uid()
     setMessages((ms) => [
       ...ms,
@@ -165,16 +250,16 @@ export default function Studio() {
     beginStream('html')
     try {
       let doneHtml = ''
-      let donePid: string | undefined
       await streamHtml({ script, theme, projectId }, (e) => {
-        if (e.type === 'delta') onDelta(e.content)
-        else if (e.type === 'done') { doneHtml = e.html || ''; donePid = e.project_id }
+        if (e.type === 'started') adoptProject(e.project_id)
+        else if (e.type === 'delta') onDelta(e.content)
+        else if (e.type === 'done') doneHtml = e.html || ''
       })
       endStream()
+      setStatus('idle')
       if (doneHtml) {
         setHtml(doneHtml)
         setCurrentPage(1)
-        if (donePid) setProjectId(donePid)
         setMessages((ms) =>
           ms.map((m) => (m.id === sid ? { ...m, kind: 'text', content: '视频已生成 ✓ 你可以点选画面或对话修改，右侧可配音与导出。' } : m)),
         )
@@ -182,6 +267,7 @@ export default function Studio() {
       }
     } catch (err: any) {
       endStream()
+      setStatus('idle')
       setMessages((ms) => [...ms, { id: uid(), role: 'assistant', kind: 'error', content: String(err.message || err) }])
     }
   }
@@ -198,6 +284,7 @@ export default function Studio() {
       startScript(topic, instruction)
       return
     }
+    setStatus('generating_edit')
     const sid = uid()
     setMessages((ms) => [
       ...ms,
@@ -208,16 +295,19 @@ export default function Studio() {
     try {
       let doneHtml = ''
       await streamEdit({ html, instruction, selector, elementHtml, projectId }, (e) => {
-        if (e.type === 'delta') onDelta(e.content)
+        if (e.type === 'started') adoptProject(e.project_id)
+        else if (e.type === 'delta') onDelta(e.content)
         else if (e.type === 'done') doneHtml = e.html || ''
       })
       endStream()
+      setStatus('idle')
       if (doneHtml) {
         setHtml(doneHtml)
         setMessages((ms) => ms.map((m) => (m.id === sid ? { ...m, kind: 'text', content: '已应用修改 ✓' } : m)))
       }
     } catch (err: any) {
       endStream()
+      setStatus('idle')
       setMessages((ms) => [...ms, { id: uid(), role: 'assistant', kind: 'error', content: String(err.message || err) }])
     }
   }
@@ -308,22 +398,28 @@ export default function Studio() {
   // ---------- 自动保存 ----------
   useEffect(() => {
     if (!projectId) return
-    if (!saveRef.current) { saveRef.current = true; return }
-    const t = setTimeout(() => {
-      updateProject(projectId, {
+    if (!readyRef.current) return
+    const generating = (status || '').startsWith('generating')
+    const t = window.setTimeout(() => {
+      const payload: Record<string, unknown> = {
         title: script?.title || topic || '未命名视频',
         topic,
-        script: script || undefined,
-        html: html || undefined,
         voice,
         speed,
         subtitle_style: subtitleStyle,
         has_tts: hasTts,
-      }).catch(() => {})
+        messages: serializeMessages(messages),
+      }
+      // 生成中不回写 script/html，避免覆盖后端线程刚保存的新结果
+      if (!generating) {
+        payload.script = script || undefined
+        payload.html = html || undefined
+      }
+      updateProject(projectId, payload).catch(() => {})
     }, 800)
-    return () => clearTimeout(t)
+    return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, script, html, voice, speed, subtitleStyle, hasTts])
+  }, [projectId, script, html, voice, speed, subtitleStyle, hasTts, messages, status])
 
   // ---------- 渲染 ----------
   const inputPlaceholder = !script

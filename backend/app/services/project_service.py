@@ -88,6 +88,8 @@ def update(project_id: str, **fields) -> Project | None:
                 v = json.dumps(v, ensure_ascii=False)
             if k == "subtitle_style" and not isinstance(v, str):
                 v = json.dumps(v, ensure_ascii=False)
+            if k == "messages" and not isinstance(v, str):
+                v = json.dumps(v, ensure_ascii=False)
             setattr(proj, k, v)
         proj.updated_at = datetime.utcnow()
         db.commit()
@@ -131,6 +133,8 @@ def to_dict(proj: Project) -> dict:
         "speed": proj.speed,
         "has_tts": proj.has_tts,
         "subtitle_style": loads(proj.subtitle_style, {}),
+        "status": proj.status or "idle",
+        "messages": loads(proj.messages, []),
         "created_at": proj.created_at,
         "updated_at": proj.updated_at,
     }
@@ -143,6 +147,10 @@ def save_script(project_id: str, script: dict) -> Project | None:
 
 def save_html(project_id: str, html: str) -> Project | None:
     return update(project_id, html=html)
+
+
+def set_status(project_id: str, status: str) -> Project | None:
+    return update(project_id, status=status)
 
 
 # ---------- 剪辑：直接操作 HTML 页面结构 ----------

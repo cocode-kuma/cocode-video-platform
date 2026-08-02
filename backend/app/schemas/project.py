@@ -31,6 +31,7 @@ class ProjectUpdate(BaseModel):
     speed: float | None = None
     has_tts: bool | None = None
     subtitle_style: SubtitleStyle | None = None
+    messages: Any | None = None  # 聊天记录列表
 
 
 class PageUpdate(BaseModel):
@@ -62,6 +63,8 @@ class ProjectOut(BaseModel):
     speed: float
     has_tts: bool
     subtitle_style: Any
+    status: str
+    messages: Any
     created_at: datetime
     updated_at: datetime
 

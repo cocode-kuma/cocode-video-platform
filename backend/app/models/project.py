@@ -30,6 +30,11 @@ class Project(Base):
     # 字幕样式 JSON：{font,color,size,position,enabled}
     subtitle_style: Mapped[str] = mapped_column(Text, default="")
 
+    # 生成状态：idle / generating_script / generating_html / generating_edit / error
+    status: Mapped[str] = mapped_column(String(32), default="idle")
+    # 聊天记录 JSON（仅持久化 kind!=status 的消息）
+    messages: Mapped[str] = mapped_column(Text, default="")
+
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow

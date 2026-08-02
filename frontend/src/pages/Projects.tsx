@@ -76,7 +76,7 @@ export default function Projects() {
                   e.currentTarget.style.transform = ''
                   e.currentTarget.style.borderColor = 'var(--border)'
                 }}
-                onClick={() => navigate(`/studio`, { state: { projectId: p.id } })}
+                onClick={() => navigate(`/studio/${p.id}`)}
               >
                 <div
                   style={{
@@ -116,7 +116,7 @@ export default function Projects() {
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={(e) => {
                       e.stopPropagation()
-                      navigate('/studio', { state: { projectId: p.id } })
+                      navigate(`/studio/${p.id}`)
                     }}>
                       编辑
                     </button>
