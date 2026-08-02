@@ -3,8 +3,10 @@
 render_mp4 是生成器，逐段 yield 进度事件，供 SSE 路由透传。
 """
 
+import asyncio
 import json
 import subprocess
+import sys
 
 from playwright.sync_api import sync_playwright
 
@@ -142,6 +144,10 @@ def render_mp4(project_id: str):
 
     webm_path = None
     try:
+        # uvicorn 在 Windows 设了 SelectorEventLoop，不支持子进程；
+        # Playwright 需 Proactor 才能启动驱动，这里切回 Proactor。
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
         with sync_playwright() as pw:
             browser = pw.chromium.launch(channel="msedge", headless=True)
             ctx = browser.new_context(
