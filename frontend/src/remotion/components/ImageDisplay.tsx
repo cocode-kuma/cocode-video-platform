@@ -8,8 +8,10 @@ interface Props {
 }
 
 /**
- * 图片展示：不引用外链资源（保持可离线/可渲染）。
- * 用渐变 + emoji 插画 + 标题模拟"大图感"；可选 src 走外链（仅浏览器预览可见，渲染需绝对 URL）。
+ * 图片展示：支持外链图片 URL（用户自担风险：外链失效时降级为 emoji + 渐变占位）。
+ * src: 外链图片 URL（http/https 开头）
+ * gradient: 无 src 时的渐变背景
+ * emoji: 无 src 时的装饰 emoji
  */
 export function ImageDisplay({ props, style, animStyle }: Props) {
   const emoji = str(props.emoji, '🖼️')
