@@ -1,9 +1,9 @@
-"""导出路由：HTML 下载 + MP4 流式渲染（SSE 进度）。"""
+"""导出路由：Remotion 源码工程下载 + MP4 流式渲染（SSE 进度）。"""
 
 import json
 
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import HTMLResponse, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 
 from app.services import export_service
 
@@ -16,17 +16,16 @@ _SSE_HEADERS = {
 }
 
 
-@router.get("/export/html/{project_id}")
-def export_html(project_id: str):
-    html = export_service.download_html(project_id)
-    if not html:
-        raise HTTPException(status_code=404, detail="项目不存在或无 HTML")
-    return HTMLResponse(
-        content=html,
-        headers={
-            "Content-Disposition": 'attachment; filename="video.html"',
-            "Content-Type": "text/html; charset=utf-8",
-        },
+@router.get("/export/source/{project_id}")
+def export_source(project_id: str):
+    """下载可独立渲染的 Remotion 源码工程（zip，含当前视频数据）。"""
+    data = export_service.download_source(project_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="项目不存在或无文档")
+    return Response(
+        content=data,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="remotion-source.zip"'},
     )
 
 

@@ -1,17 +1,14 @@
-"""Project 服务：CRUD + 脚本/HTML 保存 + 剪辑（删页/调序/复制）。"""
+"""Project 服务：CRUD + 文档保存 + 剪辑（删页/调序/复制，基于 document）。"""
 
+import copy
 import json
-import re
 import uuid
 from datetime import datetime
 
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
-from app.models.project import Project
-
-_PAGE_OPEN = re.compile(r'<section\s+class="km-page"', re.IGNORECASE)
-_DATA_INDEX = re.compile(r'data-index="\d+"', re.IGNORECASE)
+from app.models.project import Project, ProjectVersion
 
 
 # ---------- 基础 CRUD ----------
@@ -19,6 +16,7 @@ def create(
     title: str = "未命名视频",
     topic: str = "",
     theme: str = "商务",
+    user_id: str = "",
 ) -> Project:
     db = SessionLocal()
     try:
@@ -27,6 +25,7 @@ def create(
             title=title or "未命名视频",
             topic=topic,
             theme=theme,
+            user_id=user_id,
             subtitle_style=json.dumps(
                 {
                     "enabled": True,
@@ -86,6 +85,8 @@ def update(project_id: str, **fields) -> Project | None:
                 continue
             if k == "script" and not isinstance(v, str):
                 v = json.dumps(v, ensure_ascii=False)
+            if k == "document" and not isinstance(v, str):
+                v = json.dumps(v, ensure_ascii=False)
             if k == "subtitle_style" and not isinstance(v, str):
                 v = json.dumps(v, ensure_ascii=False)
             if k == "messages" and not isinstance(v, str):
@@ -112,6 +113,38 @@ def delete(project_id: str) -> bool:
         db.close()
 
 
+def duplicate(project_id: str, user_id: str = "") -> Project | None:
+    """复制项目（文档/样式，不复制 TTS 音频文件）。"""
+    src = get(project_id)
+    if not src:
+        return None
+    db = SessionLocal()
+    try:
+        clone = Project(
+            id=str(uuid.uuid4()),
+            title=(src.title or "未命名视频") + " 副本",
+            topic=src.topic,
+            theme=src.theme,
+            script=src.script,
+            html=src.html,
+            document=src.document,
+            voice=src.voice,
+            speed=src.speed,
+            has_tts=False,
+            subtitle_style=src.subtitle_style,
+            status="idle",
+            messages="[]",
+            user_id=user_id or src.user_id,
+            plan=src.plan,
+        )
+        db.add(clone)
+        db.commit()
+        db.refresh(clone)
+        return clone
+    finally:
+        db.close()
+
+
 # ---------- 序列化 ----------
 def to_dict(proj: Project) -> dict:
     def loads(s, default):
@@ -129,12 +162,16 @@ def to_dict(proj: Project) -> dict:
         "theme": proj.theme,
         "script": loads(proj.script, {}),
         "html": proj.html or "",
+        "document": loads(proj.document, {}) if proj.document else None,
         "voice": proj.voice,
         "speed": proj.speed,
         "has_tts": proj.has_tts,
         "subtitle_style": loads(proj.subtitle_style, {}),
         "status": proj.status or "idle",
         "messages": loads(proj.messages, []),
+        "user_id": proj.user_id or "",
+        "plan": proj.plan or "free",
+        "quota_used": proj.quota_used or 0,
         "created_at": proj.created_at,
         "updated_at": proj.updated_at,
     }
@@ -149,80 +186,130 @@ def save_html(project_id: str, html: str) -> Project | None:
     return update(project_id, html=html)
 
 
+def save_document(project_id: str, document: dict) -> Project | None:
+    title = (document.get("meta") or {}).get("title") or "未命名视频"
+    return update(project_id, document=document, title=title)
+
+
 def set_status(project_id: str, status: str) -> Project | None:
     return update(project_id, status=status)
 
 
-# ---------- 剪辑：直接操作 HTML 页面结构 ----------
-def split_pages(html: str) -> tuple[str, list[str], str]:
-    """把 HTML 拆成 (head, [page sections], tail)。"""
-    m = _PAGE_OPEN.search(html)
-    if not m:
-        return html, [], ""
-    head = html[: m.start()]
-    rest = html[m.start() :]
-    parts = rest.split("</section>")
-    pages = [p + "</section>" for p in parts[:-1]]
-    tail = parts[-1]
-    return head, pages, tail
-
-
-def _renumber(pages: list[str]) -> list[str]:
-    out = []
-    for i, p in enumerate(pages, 1):
-        if _DATA_INDEX.search(p):
-            p = _DATA_INDEX.sub(f'data-index="{i}"', p, count=1)
-        else:
-            p = p.replace("<section", f'<section data-index="{i}"', 1)
-        out.append(p)
-    return out
-
-
+# ---------- 剪辑：直接操作 document.pages 结构 ----------
 def apply_page_action(
     project_id: str, action: str, index: int, target: int | None = None
 ) -> Project | None:
-    """对 HTML 与脚本同步执行删页/调序/复制。"""
+    """对 document.pages 执行删页/调序/复制（不走 AI，毫秒级）。"""
     proj = get(project_id)
-    if not proj or not proj.html:
+    if not proj or not proj.document:
         return None
-
-    head, pages, tail = split_pages(proj.html)
+    data = to_dict(proj)
+    document = data.get("document") or {}
+    pages = document.get("pages") or []
     if not pages or index < 1 or index > len(pages):
         return None
     i = index - 1
 
+    pages = copy.deepcopy(pages)
+
     if action == "delete":
         del pages[i]
     elif action == "move":
-        t = (target or 1) - 1
-        t = max(0, min(t, len(pages) - 1))
+        t = max(0, min((target or 1) - 1, len(pages) - 1))
         page = pages.pop(i)
         pages.insert(t, page)
     elif action == "duplicate":
-        page = pages[i]
-        insert_at = i + 1
-        pages.insert(insert_at, page)
+        clone = copy.deepcopy(pages[i])
+        clone["id"] = f"p{uuid.uuid4().hex[:6]}"
+        pages.insert(i + 1, clone)
     else:
         return None
 
-    pages = _renumber(pages)
-    new_html = head + "".join(pages) + tail
+    for n, p in enumerate(pages, 1):
+        p["index"] = n
+    document["pages"] = pages
+    return update(project_id, document=document)
 
-    # 同步脚本
-    script = to_dict(proj).get("script", {})
-    sp = script.get("pages", [])
-    if isinstance(sp, list) and 0 <= i < len(sp):
-        if action == "delete":
-            del sp[i]
-        elif action == "move":
-            t = (target or 1) - 1
-            t = max(0, min(t, len(sp) - 1))
-            it = sp.pop(i)
-            sp.insert(t, it)
-        elif action == "duplicate":
-            sp.insert(i + 1, dict(sp[i]))
-        for n, p in enumerate(sp, 1):
-            p["index"] = n
-        script["pages"] = sp
 
-    return update(project_id, html=new_html, script=script)
+def list_by_user(user_id: str) -> list[Project]:
+    """某用户的视频列表（P11 用户系统用）。"""
+    db = SessionLocal()
+    try:
+        q = db.query(Project)
+        if user_id:
+            q = q.filter(Project.user_id == user_id)
+        else:
+            q = q.filter((Project.user_id == "") | (Project.user_id is None))
+        items = q.order_by(Project.updated_at.desc()).limit(200).all()
+        db.expunge_all()
+        return items
+    finally:
+        db.close()
+
+
+# ---------- 版本历史 + 撤销 ----------
+def save_version(project_id: str, document: dict, messages=None, label: str = "") -> dict | None:
+    """保存一份版本快照（生成/修改后调用）。messages 不传则用项目当前聊天记录。"""
+    db = SessionLocal()
+    try:
+        proj = db.get(Project, project_id)
+        if not proj:
+            return None
+        if messages is None:
+            messages = proj.messages or "[]"
+        v = ProjectVersion(
+            id=str(uuid.uuid4()),
+            project_id=project_id,
+            document=json.dumps(document, ensure_ascii=False) if not isinstance(document, str) else document,
+            messages=json.dumps(messages, ensure_ascii=False) if not isinstance(messages, str) else (messages or "[]"),
+            label=label or "版本",
+        )
+        db.add(v)
+        db.commit()
+        db.refresh(v)
+        return {"id": v.id, "label": v.label, "created_at": v.created_at}
+    finally:
+        db.close()
+
+
+def list_versions(project_id: str) -> list[dict]:
+    """版本列表（最新在前，不含 document 全文）。"""
+    db = SessionLocal()
+    try:
+        items = (
+            db.query(ProjectVersion)
+            .filter(ProjectVersion.project_id == project_id)
+            .order_by(ProjectVersion.created_at.desc())
+            .limit(100)
+            .all()
+        )
+        db.expunge_all()
+        return [{"id": v.id, "label": v.label, "created_at": v.created_at} for v in items]
+    finally:
+        db.close()
+
+
+def get_version(version_id: str) -> ProjectVersion | None:
+    db = SessionLocal()
+    try:
+        v = db.get(ProjectVersion, version_id)
+        db.expunge_all()
+        return v
+    finally:
+        db.close()
+
+
+def restore_version(project_id: str, version_id: str) -> Project | None:
+    """回溯到指定版本：把该版本的 document+messages 写回项目。"""
+    v = get_version(version_id)
+    if not v or v.project_id != project_id:
+        return None
+    return update(project_id, document=v.document, messages=v.messages)
+
+
+def undo(project_id: str) -> Project | None:
+    """撤销：回退到倒数第二个版本（最新版本即当前状态）。"""
+    versions = list_versions(project_id)
+    if len(versions) < 2:
+        return None
+    return restore_version(project_id, versions[1]["id"])

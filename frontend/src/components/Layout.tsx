@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import UserChip from './UserChip'
 
 const NAV = [
   { to: '/', label: '首页' },
@@ -61,6 +62,9 @@ export default function Layout() {
             )
           })}
         </nav>
+        <div style={{ marginLeft: 'auto' }}>
+          <UserChip />
+        </div>
       </header>
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
         <Outlet />

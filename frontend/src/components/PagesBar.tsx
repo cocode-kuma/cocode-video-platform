@@ -1,10 +1,19 @@
-import type { Page } from '../api/types'
+import type { DocPage } from '../api/types'
 
 interface Props {
-  pages: Page[]
+  pages: DocPage[]
   currentPage: number
   onGoto: (index: number) => void
   onAction: (action: 'delete' | 'move' | 'duplicate', index: number, target?: number) => void
+}
+
+function pageLabel(p: DocPage): string {
+  for (const el of p.elements || []) {
+    const pr = el.props || {}
+    const cand = pr.text ?? pr.title ?? pr.value ?? pr.caption
+    if (cand) return String(cand)
+  }
+  return `第 ${p.index} 页`
 }
 
 export default function PagesBar({ pages, currentPage, onGoto, onAction }: Props) {
@@ -15,7 +24,7 @@ export default function PagesBar({ pages, currentPage, onGoto, onAction }: Props
         const active = p.index === currentPage
         return (
           <div
-            key={i}
+            key={p.id || i}
             onClick={() => onGoto(p.index)}
             className="km-fade"
             style={{
@@ -55,7 +64,7 @@ export default function PagesBar({ pages, currentPage, onGoto, onAction }: Props
               </div>
             </div>
             <div style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {p.title || '(无标题)'}
+              {pageLabel(p)}
             </div>
           </div>
         )

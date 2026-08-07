@@ -1,5 +1,7 @@
 // SSE over fetch：POST 请求 + 流式读取 text/event-stream
 
+import { authHeaders } from './auth'
+
 export async function streamSSE(
   url: string,
   body: unknown,
@@ -8,7 +10,7 @@ export async function streamSSE(
 ): Promise<void> {
   const resp = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(body),
     signal,
   })

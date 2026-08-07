@@ -1,86 +1,63 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Page, SubtitleStyle } from '../api/types'
-import { composePreviewHtml } from '../lib/runtime'
+import { useEffect, useRef, useState } from 'react'
+import { Player, type PlayerRef } from '@remotion/player'
+import { VideoComposition, pageStartFrame, totalFrames } from '../remotion/VideoComposition'
+import type { ProjectDocument, SubtitleConfig } from '../remotion/schema/types'
 
 interface Props {
-  html: string
-  pages: Page[]
+  document: ProjectDocument | null
+  audioUrls: Record<number, string>
+  subtitleStyle: SubtitleConfig
   currentPage: number
   editMode: boolean
-  subtitleStyle: SubtitleStyle
-  narrations: string[]
-  playing: boolean
   onGotoPage: (index: number) => void
   onToggleEditMode: (on: boolean) => void
-  onSubmitEdit: (instruction: string) => void
+  onSubmitEdit: (instruction: string, pageId?: string, elementId?: string) => void
   onCancelEdit: () => void
-  onTogglePlay: () => void
+}
+
+function elementText(doc: ProjectDocument, pageId: string, elementId: string): string {
+  const page = doc.pages.find((p) => p.id === pageId)
+  const el = page?.elements.find((e) => e.id === elementId)
+  if (!el) return ''
+  const p = el.props || {}
+  const cand = p.text ?? p.value ?? p.title ?? p.caption ?? ''
+  if (cand) return String(cand)
+  if (Array.isArray(p.items)) return p.items.slice(0, 3).join(' / ')
+  return ''
 }
 
 export default function Preview({
-  html,
-  pages,
+  document: doc,
+  audioUrls,
+  subtitleStyle,
   currentPage,
   editMode,
-  subtitleStyle,
-  narrations,
-  playing,
   onGotoPage,
   onToggleEditMode,
   onSubmitEdit,
   onCancelEdit,
-  onTogglePlay,
 }: Props) {
-  const iframeRef = useRef<HTMLIFrameElement>(null)
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.3)
-  const [selected, setSelected] = useState<{ selector: string; text: string; index: number } | null>(null)
+  const playerRef = useRef<PlayerRef>(null)
+  const [selected, setSelected] = useState<{ pageId: string; elementId: string; text: string } | null>(null)
 
-  const srcDoc = useMemo(
-    () => composePreviewHtml(html, { editMode: false, subtitleStyle, narrations, currentPage: 1 }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [html, narrations],
-  )
-
-  // 缩放适配
+  // 翻页时 seek 到对应帧
   useEffect(() => {
-    const el = wrapRef.current
-    if (!el) return
-    const ro = new ResizeObserver(() => {
-      const w = el.clientWidth
-      setScale(Math.min(w / 1280, 1))
-    })
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
+    if (!doc || !playerRef.current) return
+    playerRef.current.seekTo(pageStartFrame(doc, currentPage))
+  }, [currentPage, doc])
 
-  const post = (msg: Record<string, unknown>) => {
-    iframeRef.current?.contentWindow?.postMessage({ source: 'km-parent', ...msg }, '*')
+  // 切换文档时回到首页
+  useEffect(() => {
+    setSelected(null)
+    if (playerRef.current) playerRef.current.seekTo(0)
+  }, [doc?.meta.title]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleSelect = (pageId: string, elementId: string) => {
+    if (!doc) return
+    setSelected({ pageId, elementId, text: elementText(doc, pageId, elementId) })
   }
 
-  // iframe 加载完成后同步状态
-  const onLoaded = () => {
-    post({ type: 'goto', index: currentPage })
-    post({ type: 'setEditMode', on: editMode })
-    post({ type: 'setSubtitle', style: subtitleStyle })
-  }
-
-  useEffect(() => { post({ type: 'goto', index: currentPage }) }, [currentPage])
-  useEffect(() => { post({ type: 'setEditMode', on: editMode }) }, [editMode])
-  useEffect(() => { post({ type: 'setSubtitle', style: subtitleStyle }) }, [subtitleStyle])
-
-  // 接收点选消息
-  useEffect(() => {
-    const handler = (e: MessageEvent) => {
-      const d = e.data || {}
-      if (d.source !== 'km' || d.type !== 'elementClicked') return
-      setSelected({ selector: d.selector, text: d.text, index: d.index })
-    }
-    window.addEventListener('message', handler)
-    return () => window.removeEventListener('message', handler)
-  }, [])
-
-  if (!html) {
+  if (!doc || doc.pages.length === 0) {
     return (
       <div
         style={{
@@ -101,7 +78,7 @@ export default function Preview({
     )
   }
 
-  const pageCount = pages.length || 1
+  const pageCount = doc.pages.length
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, flex: 1 }}>
@@ -117,28 +94,22 @@ export default function Preview({
           <button className="btn btn-ghost btn-sm" onClick={() => onGotoPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage >= pageCount}>
             下一页 ›
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={onTogglePlay}>
-            {playing ? '⏸ 暂停' : '▶ 播放'}
-          </button>
         </div>
-        <div className="row gap-8">
-          <button
-            className="btn btn-sm"
-            onClick={() => onToggleEditMode(!editMode)}
-            style={{
-              background: editMode ? 'var(--accent-grad)' : 'var(--surface-2)',
-              color: editMode ? '#fff' : 'var(--text-muted)',
-              border: `1px solid ${editMode ? 'transparent' : 'var(--border)'}`,
-            }}
-          >
-            {editMode ? '✏️ 点选修改中…' : '✏️ 点选修改'}
-          </button>
-        </div>
+        <button
+          className="btn btn-sm"
+          onClick={() => { onToggleEditMode(!editMode); if (editMode) setSelected(null) }}
+          style={{
+            background: editMode ? 'var(--accent-grad)' : 'var(--surface-2)',
+            color: editMode ? '#fff' : 'var(--text-muted)',
+            border: `1px solid ${editMode ? 'transparent' : 'var(--border)'}`,
+          }}
+        >
+          {editMode ? '✏️ 点选修改中…（点元素）' : '✏️ 点选修改'}
+        </button>
       </div>
 
       {/* 预览舞台 */}
       <div
-        ref={wrapRef}
         style={{
           flex: 1,
           minHeight: 0,
@@ -149,22 +120,28 @@ export default function Preview({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          padding: 8,
         }}
       >
-        <div style={{ width: 1280 * scale, height: 720 * scale, position: 'relative' }}>
-          <iframe
-            ref={iframeRef}
-            srcDoc={srcDoc}
-            onLoad={onLoaded}
-            title="preview"
-            style={{
-              width: 1280,
-              height: 720,
-              border: 'none',
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
-              pointerEvents: editMode ? 'auto' : 'none',
+        <div style={{ width: '100%', height: '100%', maxWidth: '100%', maxHeight: '100%' }}>
+          <Player
+            ref={playerRef}
+            component={VideoComposition}
+            inputProps={{
+              document: doc,
+              audioUrls,
+              subtitleStyle,
+              editMode,
+              selectedElementId: selected?.elementId,
+              onSelectElement: editMode ? handleSelect : undefined,
             }}
+            durationInFrames={totalFrames(doc)}
+            fps={doc.meta.fps}
+            compositionWidth={doc.meta.width}
+            compositionHeight={doc.meta.height}
+            style={{ width: '100%', height: '100%' }}
+            controls
+            loop
           />
         </div>
 
@@ -185,19 +162,17 @@ export default function Preview({
             }}
           >
             <div className="spread" style={{ marginBottom: 8 }}>
-              <strong style={{ fontSize: 13 }}>✏️ 修改第 {selected.index} 页选中元素</strong>
+              <strong style={{ fontSize: 13 }}>✏️ 修改选中元素</strong>
               <button className="btn btn-sm" onClick={() => { setSelected(null); onCancelEdit() }} style={{ color: 'var(--text-dim)' }}>
                 ✕
               </button>
             </div>
             {selected.text && (
               <div className="muted" style={{ fontSize: 12, marginBottom: 8, padding: 8, background: 'var(--surface-2)', borderRadius: 6 }}>
-                当前文字：{selected.text}
+                当前内容：{selected.text}
               </div>
             )}
-            <EditInput
-              onSubmit={(v) => { onSubmitEdit(v); setSelected(null) }}
-            />
+            <EditInput onSubmit={(v) => { onSubmitEdit(v, selected.pageId, selected.elementId); setSelected(null) }} />
           </div>
         )}
       </div>
@@ -215,7 +190,7 @@ function EditInput({ onSubmit }: { onSubmit: (v: string) => void }) {
         value={v}
         onChange={(e) => setV(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && v.trim() && onSubmit(v.trim())}
-        placeholder="如：改成红色 / 字号变大 / 文字改为…"
+        placeholder="如：改成红色 / 字号变大 / 文字改为… / 换成饼图"
       />
       <button className="btn btn-primary btn-sm" disabled={!v.trim()} onClick={() => onSubmit(v.trim())}>
         修改

@@ -62,7 +62,7 @@ export default function Projects() {
           }}
         >
           {projects.map((p) => {
-            const pages = (p.script as { pages?: { title: string }[] })?.pages
+            const pages = p.document?.pages
             return (
               <div
                 key={p.id}
@@ -88,7 +88,7 @@ export default function Projects() {
                     position: 'relative',
                   }}
                 >
-                  {p.html ? '🎞️' : '📝'}
+                  {p.document ? '🎞️' : '📝'}
                   {p.has_tts && (
                     <span
                       style={{

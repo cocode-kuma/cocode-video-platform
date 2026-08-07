@@ -1,4 +1,4 @@
-import { exportHtmlUrl } from '../api/studio'
+import { exportSourceUrl } from '../api/studio'
 
 interface ExportState {
   active: boolean
@@ -11,12 +11,14 @@ interface ExportState {
 interface Props {
   projectId?: string
   hasVideo: boolean
+  plan?: string
   state: ExportState | null
   onExportMp4: () => void
 }
 
-export default function ExportPanel({ projectId, hasVideo, state, onExportMp4 }: Props) {
+export default function ExportPanel({ projectId, hasVideo, plan, state, onExportMp4 }: Props) {
   const done = state && state.url && !state.active
+  const isPro = plan === 'pro'
   return (
     <div className="col gap-12">
       <span style={{ fontWeight: 600 }}>📤 导出</span>
@@ -24,17 +26,22 @@ export default function ExportPanel({ projectId, hasVideo, state, onExportMp4 }:
       <button
         className="btn btn-ghost"
         disabled={!hasVideo}
-        onClick={() => projectId && window.open(exportHtmlUrl(projectId), '_blank')}
+        onClick={() => projectId && window.open(exportSourceUrl(projectId), '_blank')}
       >
-        ⬇ 下载 HTML 源文件
+        ⬇ 下载 Remotion 源码工程
       </button>
       <div className="dim" style={{ fontSize: 12, marginTop: -4 }}>
-        可离线打开、二次编辑
+        含组件库与当前视频数据，可本地二次渲染
       </div>
 
       <button className="btn btn-primary" disabled={!hasVideo || state?.active} onClick={onExportMp4}>
-        {state?.active ? <><span className="spinner" /> 导出中…</> : '🎬 导出 MP4（720p）'}
+        {state?.active ? <><span className="spinner" /> 导出中…</> : `🎬 导出 MP4（${isPro ? '1080p' : '720p'}）`}
       </button>
+      {!isPro && (
+        <div className="dim" style={{ fontSize: 12, marginTop: -6 }}>
+          免费版 720p 带水印 · 升级 Pro 解锁 1080p 无水印
+        </div>
+      )}
 
       {state && (
         <div className="km-fade">

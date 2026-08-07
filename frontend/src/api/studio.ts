@@ -1,39 +1,34 @@
-// 后端 API 客户端：流式生成/修改 + 项目 + TTS + 导出
+// 后端 API 客户端：流式文档生成/修改 + 项目 + TTS + 导出
 
-import type { Project, SSEEvent, ScriptData, SubtitleStyle, TtsAudio, Voice } from './types'
+import type { Project, SSEEvent, SubtitleConfig, TtsAudio, Voice } from './types'
+import type { ProjectDocument } from '../remotion/schema/types'
 import { streamSSE } from '../lib/sse'
+import { authHeaders } from '../lib/auth'
 
 const BASE = '/api'
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`${BASE}${path}`, init)
+  const headers = { ...(init?.headers as Record<string, string> | undefined), ...authHeaders() }
+  const resp = await fetch(`${BASE}${path}`, { ...init, headers })
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
   return resp.json() as Promise<T>
 }
 
 // ---------- 流式生成 ----------
-export function streamScript(
-  body: { topic: string; feedback?: string; theme?: string; projectId?: string; usePro?: boolean },
+export function streamDoc(
+  body: { topic: string; aspect?: string; theme?: string; context?: string; template?: string; projectId?: string; usePro?: boolean },
   onEvent: (e: SSEEvent) => void,
   signal?: AbortSignal,
 ) {
-  return streamSSE(`${BASE}/generate/script`, body, onEvent, signal)
+  return streamSSE(`${BASE}/generate/doc`, body, onEvent, signal)
 }
 
-export function streamHtml(
-  body: { script: ScriptData; theme?: string; projectId?: string; usePro?: boolean },
+export function streamDocEdit(
+  body: { projectId: string; instruction: string; pageId?: string; elementId?: string; usePro?: boolean },
   onEvent: (e: SSEEvent) => void,
   signal?: AbortSignal,
 ) {
-  return streamSSE(`${BASE}/generate/html`, body, onEvent, signal)
-}
-
-export function streamEdit(
-  body: { html: string; instruction: string; selector?: string; elementHtml?: string; projectId?: string; usePro?: boolean },
-  onEvent: (e: SSEEvent) => void,
-  signal?: AbortSignal,
-) {
-  return streamSSE(`${BASE}/generate/edit`, body, onEvent, signal)
+  return streamSSE(`${BASE}/generate/doc-edit`, body, onEvent, signal)
 }
 
 export function streamExportMp4(
@@ -51,7 +46,7 @@ export async function pageAction(
   index: number,
   target?: number,
 ): Promise<{ ok: boolean; project: Project }> {
-  return json(`${BASE}/generate/projects/${projectId}/page-action`, {
+  return json(`/generate/projects/${projectId}/page-action`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, index, target }),
@@ -76,6 +71,17 @@ export const updateProject = (id: string, body: Partial<Record<string, unknown>>
 export const deleteProject = (id: string) =>
   json<{ ok: boolean }>(`/projects/${id}`, { method: 'DELETE' })
 
+// ---------- 版本历史 + 撤销 ----------
+export interface VersionItem {
+  id: string
+  label: string
+  created_at: string
+}
+export const listVersions = (id: string) => json<VersionItem[]>(`/projects/${id}/versions`)
+export const restoreVersion = (id: string, vid: string) =>
+  json<Project>(`/projects/${id}/versions/${vid}/restore`, { method: 'POST' })
+export const undoProject = (id: string) => json<Project>(`/projects/${id}/undo`, { method: 'POST' })
+
 // ---------- TTS ----------
 export const getVoices = () => json<Voice[]>(`/tts/voices`)
 export function generateTTS(projectId: string, voice: string, speed: number) {
@@ -85,15 +91,39 @@ export function generateTTS(projectId: string, voice: string, speed: number) {
   })
 }
 
+// ---------- 文章转视频 ----------
+export interface ArticleFetch {
+  title: string
+  text: string
+  chars: number
+}
+export const fetchArticle = (url: string) =>
+  json<ArticleFetch>(`/article/fetch`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url }),
+  })
+
 // ---------- 导出 ----------
-export const exportHtmlUrl = (id: string) => `${BASE}/export/html/${id}`
+export const exportMp4Url = (id: string) => `${BASE}/media/${id}/export.mp4`
+export const exportSourceUrl = (id: string) => `${BASE}/export/source/${id}`
 
 // ---------- 字幕样式默认值 ----------
-export const DEFAULT_SUBTITLE: SubtitleStyle = {
+export const DEFAULT_SUBTITLE: SubtitleConfig = {
   enabled: true,
   font: 'sans-serif',
   color: '#FFFFFF',
   size: 28,
   position: 'bottom',
   background: 'rgba(0,0,0,0.45)',
+}
+
+// ---------- 文档辅助 ----------
+export function emptyDocument(topic: string, aspect: string): ProjectDocument {
+  const dims = aspect === '9:16' ? { width: 720, height: 1280 } : aspect === '1:1' ? { width: 1080, height: 1080 } : { width: 1280, height: 720 }
+  return {
+    version: 1,
+    meta: { title: topic || '未命名视频', topic, aspect: aspect as ProjectDocument['meta']['aspect'], fps: 30, ...dims },
+    pages: [],
+  }
 }

@@ -15,11 +15,7 @@ step "[1/7] 安装后端依赖 (pip)"
 if pip install -q -r backend/requirements.txt; then ok "后端依赖安装完成"; else bad "后端依赖安装失败"; fi
 
 step "[2/7] 安装前端依赖 (npm)"
-if [ ! -d frontend/node_modules ]; then
-  if (cd frontend && npm install --silent); then ok "前端依赖安装完成"; else bad "前端依赖安装失败"; fi
-else
-  ok "frontend/node_modules 已存在，跳过"
-fi
+if (cd frontend && npm install --silent); then ok "前端依赖安装完成"; else bad "前端依赖安装失败"; fi
 
 step "[3/7] 后端配置检查 + 旧 schema 修复"
 cd backend
@@ -69,11 +65,11 @@ if [ -n "$UP" ]; then
   echo "$P" | grep -q '^\[' && ok "GET /api/projects -> 列表正常" || bad "projects 异常: $P"
 fi
 
-step "[6/7] LLM 流式集成冒烟 (脚本生成，非浏览器)"
+step "[6/7] LLM 流式集成冒烟 (文档生成，非浏览器)"
 if [ -n "$UP" ]; then
-  # 纯 ASCII payload，规避 Windows 终端 GBK 编码问题（theme 走后端默认值）
+  # 纯 ASCII payload，规避 Windows 终端 GBK 编码问题（theme/aspect 走后端默认值）
   printf '{"topic":"introduce AI in one sentence"}' > /tmp/km_payload.json
-  SSE=$(curl -sN --max-time 80 -X POST http://localhost:8000/api/generate/script \
+  SSE=$(curl -sN --max-time 90 -X POST http://localhost:8000/api/generate/doc \
     -H "Content-Type: application/json" -d @/tmp/km_payload.json 2>/dev/null | head -16)
   if echo "$SSE" | grep -Eq '"type":[[:space:]]*"delta"'; then
     ok "LLM 流式 delta 已收到"

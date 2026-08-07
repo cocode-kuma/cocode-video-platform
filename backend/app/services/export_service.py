@@ -1,102 +1,59 @@
-"""MP4 导出服务：Playwright(Edge) 录制 HTML 视频 + ffmpeg 编码混音。
+"""MP4 导出服务（V1.0）：Remotion 服务端渲染 + ffmpeg 合成配音。
+
+流程：
+  1. 读取 ProjectDocument，按 TTS 音频时长校准每页时长；
+  2. 覆写 meta.width/height 为目标分辨率（免费 720p 带水印 / Pro 1080p 无水印）；
+  3. 调用 node render.mjs（@remotion/bundler + @remotion/renderer）渲染无声视频（字幕/水印已烧入）；
+  4. ffmpeg 合成配音（concat + atempo 变速）-> export.mp4。
 
 render_mp4 是生成器，逐段 yield 进度事件，供 SSE 路由透传。
 """
 
-import asyncio
+import copy
+import io
 import json
 import subprocess
-import sys
+import zipfile
+from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
-from app.core.config import EXPORT_HEIGHT, EXPORT_FPS, EXPORT_WIDTH, MEDIA_DIR
+from app.core.config import MEDIA_DIR
 from app.core.media_util import wav_duration
 from app.services import project_service
 
-_EXPORT_RUNTIME = """
-<style>
-  html,body{margin:0;padding:0;background:#000;overflow:hidden;}
-  body{display:flex;align-items:center;justify-content:center;}
-  #km-stage{margin:0!important;}
-</style>
-<script>
-window.__KM_EXPORT__ = {pages: __PAGES__, fps: __FPS__};
-(function(){
-  var conf = window.__KM_EXPORT__;
-  var pages = document.querySelectorAll('.km-page');
-  var durations = conf.pages.map(function(p){return p.duration;});
-  var i = 0;
-  function show(n){
-    pages.forEach(function(p){p.classList.remove('km-active');});
-    var el = pages[n];
-    if(el){ el.classList.add('km-active'); void el.offsetWidth; }
-  }
-  show(0);
-  function next(){
-    i++;
-    if(i >= pages.length){ return; }
-    show(i);
-    setTimeout(next, (durations[i]||5)*1000);
-  }
-  setTimeout(next, (durations[0]||5)*1000);
-})();
-</script>
-"""
+# 工程根 / 前端目录（用于定位 render.mjs 与 Remotion 入口）
+_REPO = Path(__file__).resolve().parents[3]
+_FRONTEND = _REPO / "frontend"
+_RENDER_MJS = _FRONTEND / "render.mjs"
+_REMOTION_ENTRY = _FRONTEND / "src" / "remotion" / "index.tsx"
 
-_SUBTITLE_ALIGN = {"bottom": 2, "center": 5, "top": 8}
+_EXPORT_FPS = 30
+_PRO_DIMS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1920, 1920)}
+_FREE_DIMS = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080)}
 
 
-def _hex_to_ass(color: str) -> str:
-    """#RRGGBB -> &HBBGGRR&"""
-    c = color.lstrip("#")
-    if len(c) == 6:
-        r, g, b = c[0:2], c[2:4], c[4:6]
-        return f"&H{b}{g}{r}&"
-    return "&HFFFFFF&"
-
-
-def _build_srt(pages: list[dict], durations: list[float]) -> str:
-    lines = []
-    t = 0.0
-    for i, p in enumerate(pages):
-        dur = durations[i]
-        start, end = t, t + dur
-        t = end
-        text = (p.get("narration") or p.get("title") or "").strip()
-        if not text:
-            continue
-        lines.append(str(len(lines) // 2 + 1 if False else i + 1))
-        lines.append(f"{_srt_time(start)} --> {_srt_time(end)}")
-        lines.append(text)
-        lines.append("")
-    return "\n".join(lines)
-
-
-def _srt_time(s: float) -> str:
-    ms = int((s - int(s)) * 1000)
-    s = int(s)
-    h, s = divmod(s, 3600)
-    m, s = divmod(s, 60)
-    return f"{h:02d}:{m:02d}:{s:02d},{ms:03d}"
-
-
-def _inject_export_runtime(html: str, durations: list[float]) -> str:
-    pages_conf = json.dumps(
-        [{"index": i + 1, "duration": d} for i, d in enumerate(durations)]
-    )
-    script = (
-        _EXPORT_RUNTIME.replace("__PAGES__", pages_conf)
-        .replace("__FPS__", str(EXPORT_FPS))
-    )
-    if "</body>" in html.lower():
-        idx = html.lower().rfind("</body>")
-        return html[:idx] + script + html[idx:]
-    return html + script
+def _export_dims(aspect: str, plan: str) -> tuple[int, int]:
+    table = _PRO_DIMS if plan == "pro" else _FREE_DIMS
+    return table.get(aspect, (1280, 720))
 
 
 def _run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, capture_output=True)
+
+
+def _atempo_chain(speed: float) -> str:
+    """atempo 单次范围 0.5~2.0，超出则链式。"""
+    if 0.5 <= speed <= 2.0:
+        return f"{speed}"
+    parts: list[str] = []
+    s = speed
+    while s > 2.0:
+        parts.append("2.0")
+        s /= 2.0
+    while s < 0.5:
+        parts.append("0.5")
+        s /= 0.5
+    parts.append(f"{s}")
+    return ",".join(f"atempo={p}" for p in parts)
 
 
 def render_mp4(project_id: str):
@@ -106,162 +63,139 @@ def render_mp4(project_id: str):
         yield {"type": "error", "message": "项目不存在"}
         return
     data = project_service.to_dict(proj)
-    html = data.get("html") or ""
-    if not html:
-        yield {"type": "error", "message": "项目无 HTML，请先生成视频"}
+    document = data.get("document")
+    if not document:
+        yield {"type": "error", "message": "项目无文档，请先生成视频"}
         return
-    script = data.get("script") or {}
-    pages = script.get("pages") or []
+
+    pages = document.get("pages") or []
     speed = float(data.get("speed") or 1.0)
     sub_style = data.get("subtitle_style") or {}
+    plan = data.get("plan") or "free"
+    aspect = (document.get("meta") or {}).get("aspect", "16:9")
 
     media_dir = MEDIA_DIR / project_id
     media_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. 计算每页时长（优先用 TTS 音频时长）
-    durations: list[float] = []
+    # 1. 计算每页时长（优先 TTS 音频时长；变速时同步缩短以保持音画同步）
     audio_files: list[str] = []
+    durations: list[float] = []
     for p in pages:
         idx = p.get("index", 1)
-        wav_path = media_dir / f"page_{idx}.wav"
-        dur = 0.0
-        if wav_path.exists():
-            dur = wav_duration(wav_path.read_bytes())
-            audio_files.append(str(wav_path))
-        if dur < 1.0:
-            dur = float(p.get("duration") or 5)
-        durations.append(max(dur, 1.5))
-    total = sum(durations) + 0.8
+        wav = media_dir / f"page_{idx}.wav"
+        if wav.exists():
+            dur = wav_duration(wav.read_bytes())
+            audio_files.append(str(wav))
+            eff = max(dur / speed, 1.0)
+        else:
+            eff = max(float(p.get("durationSec") or 5), 1.5)
+        durations.append(eff)
 
-    yield {"type": "progress", "stage": "prepare", "message": "准备渲染…", "percent": 8}
+    # 2. 构造 inputProps：覆写分辨率/帧率/每页时长
+    doc = copy.deepcopy(document)
+    w, h = _export_dims(aspect, plan)
+    doc.setdefault("meta", {})
+    doc["meta"]["width"] = w
+    doc["meta"]["height"] = h
+    doc["meta"]["fps"] = _EXPORT_FPS
+    for p, d in zip(doc["pages"], durations):
+        p["durationSec"] = round(d, 3)
 
-    # 2. 构造导出 HTML
-    export_html = _inject_export_runtime(html, durations)
-    html_path = media_dir / "_export.html"
-    html_path.write_text(export_html, encoding="utf-8")
+    watermark = plan != "pro"
+    input_props = {"document": doc, "subtitleStyle": sub_style, "watermark": watermark}
+    ip_path = media_dir / "_inputprops.json"
+    ip_path.write_text(json.dumps(input_props, ensure_ascii=False), encoding="utf-8")
 
-    yield {"type": "progress", "stage": "browser", "message": "启动浏览器…", "percent": 18}
+    yield {"type": "progress", "stage": "prepare", "message": "准备渲染…", "percent": 6}
 
-    webm_path = None
-    try:
-        # uvicorn 在 Windows 设了 SelectorEventLoop，不支持子进程；
-        # Playwright 需 Proactor 才能启动驱动，这里切回 Proactor。
-        if sys.platform == "win32":
-            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(channel="msedge", headless=True)
-            ctx = browser.new_context(
-                viewport={"width": EXPORT_WIDTH, "height": EXPORT_HEIGHT},
-                record_video_dir=str(media_dir),
-                record_video_size={"width": EXPORT_WIDTH, "height": EXPORT_HEIGHT},
-            )
-            page = ctx.new_page()
-            page.goto(html_path.as_uri())
-            yield {
-                "type": "progress",
-                "stage": "record",
-                "message": f"录制视频（约{total:.0f}秒）…",
-                "percent": 30,
-            }
-            page.wait_for_timeout(int(total * 1000))
-            page.close()
-            webm_path = ctx.video.path()
-            ctx.close()
-            browser.close()
-    except Exception as e:  # noqa: BLE001
-        yield {"type": "error", "message": f"浏览器录制失败：{e}"}
+    # 3. 调用 node render.mjs 渲染无声视频
+    video_path = media_dir / "_video.mp4"
+    if video_path.exists():
+        video_path.unlink()
+
+    if not _RENDER_MJS.exists():
+        yield {"type": "error", "message": "render.mjs 不存在，请检查前端工程"}
         return
 
-    yield {"type": "progress", "stage": "encode", "message": "编码 MP4…", "percent": 65}
+    cmd = [
+        "node", str(_RENDER_MJS),
+        f"--input={ip_path}",
+        f"--out={video_path}",
+        f"--entry={_REMOTION_ENTRY}",
+    ]
+    yield {"type": "progress", "stage": "render", "message": "启动 Remotion 渲染…", "percent": 10}
 
-    # 3. 合成 MP4
+    proc = subprocess.Popen(
+        cmd, cwd=str(_FRONTEND), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("stage") == "error":
+            yield {"type": "error", "message": f"渲染失败：{ev.get('message', '')}"}
+            proc.kill()
+            return
+        prog = float(ev.get("progress", 0))
+        yield {
+            "type": "progress",
+            "stage": ev.get("stage", "render"),
+            "message": ev.get("message", "渲染中…"),
+            "percent": max(10, min(88, int(prog * 100))),
+        }
+    stderr = proc.stderr.read() if proc.stderr else ""
+    rc = proc.wait()
+    if rc != 0 or not video_path.exists():
+        tail = (stderr or "")[-600:]
+        yield {"type": "error", "message": f"Remotion 渲染失败（exit {rc}）：{tail}"}
+        return
+
+    yield {"type": "progress", "stage": "encode", "message": "合成配音…", "percent": 92}
+
+    # 4. ffmpeg 合成配音
     out_path = media_dir / "export.mp4"
     if out_path.exists():
         out_path.unlink()
 
-    audio_input_idx = -1
     audio_path = media_dir / "_audio.wav"
+    has_audio = False
     if audio_files:
-        # 合并各页音频
-        concat_cmd = ["ffmpeg", "-y"]
+        concat = ["ffmpeg", "-y"]
         for f in audio_files:
-            concat_cmd += ["-i", f]
-        filter_parts = []
-        for i in range(len(audio_files)):
-            filter_parts.append(f"[{i}:a]")
-        concat_cmd += [
-            "-filter_complex",
-            "".join(filter_parts) + f"concat=n={len(audio_files)}:v=0:a=1[out]",
-            "-map",
-            "[out]",
-            str(audio_path),
-        ]
+            concat += ["-i", f]
+        parts = [f"[{i}:a]" for i in range(len(audio_files))]
+        concat += ["-filter_complex", "".join(parts) + f"concat=n={len(audio_files)}:v=0:a=1[out]", "-map", "[out]", str(audio_path)]
         try:
-            _run(concat_cmd)
-            audio_input_idx = 1
+            _run(concat)
+            has_audio = True
         except subprocess.CalledProcessError:
-            audio_input_idx = -1
+            has_audio = False
 
-    # 字幕滤镜（可选）
-    def build_sub_vf():
-        if not (sub_style.get("enabled", True) and pages):
-            return None
-        srt_path = media_dir / "_subs.srt"
-        srt_path.write_text(_build_srt(pages, durations), encoding="utf-8")
-        align = _SUBTITLE_ALIGN.get(sub_style.get("position", "bottom"), 2)
-        fontsize = int(sub_style.get("size", 28)) * 2
-        color = _hex_to_ass(sub_style.get("color", "#FFFFFF"))
-        style = (
-            f"FontName={sub_style.get('font','sans-serif')},"
-            f"FontSize={fontsize},PrimaryColour={color},"
-            f"OutlineColour=&H00000000&,BorderStyle=4,"
-            f"BackColour=&H80000000&,Outline=1,Shadow=0,"
-            f"Alignment={align},MarginV=40"
-        )
-        srt_escaped = str(srt_path).replace("\\", "/").replace(":", r"\:")
-        return f"subtitles='{srt_escaped}':force_style='{style}'"
-
-    sub_vf = build_sub_vf()
     a_speed = abs(speed - 1.0) > 0.01
-
-    def build_cmd(use_subs: bool) -> list[str]:
-        c = ["ffmpeg", "-y", "-i", webm_path]
-        if audio_input_idx >= 0:
-            c += ["-i", str(audio_path)]
-        vf = sub_vf if use_subs else None
-        if vf and audio_input_idx >= 0:
-            fc = [f"[0:v]{vf}[v]"]
-            if a_speed:
-                fc.append(f"[{audio_input_idx}:a]atempo={_atempo_chain(speed)}[a]")
-                c += ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]"]
-            else:
-                c += ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", f"{audio_input_idx}:a"]
-        elif vf:
-            c += ["-vf", vf, "-map", "0:v"]
-        elif audio_input_idx >= 0 and a_speed:
-            c += ["-filter_complex", f"[{audio_input_idx}:a]atempo={_atempo_chain(speed)}[a]", "-map", "0:v", "-map", "[a]"]
-        elif audio_input_idx >= 0:
-            c += ["-map", "0:v", "-map", f"{audio_input_idx}:a"]
+    mux = ["ffmpeg", "-y", "-i", str(video_path)]
+    if has_audio:
+        mux += ["-i", str(audio_path)]
+        if a_speed:
+            mux += ["-filter_complex", f"[1:a]atempo={_atempo_chain(speed)}[a]", "-map", "0:v", "-map", "[a]"]
         else:
-            c += ["-map", "0:v"]
-        c += ["-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", str(EXPORT_FPS)]
-        if audio_input_idx >= 0:
-            c += ["-c:a", "aac", "-b:a", "192k"]
-        c += [str(out_path)]
-        return c
+            mux += ["-map", "0:v", "-map", "1:a"]
+    else:
+        mux += ["-map", "0:v"]
+    mux += ["-c:v", "copy"]
+    if has_audio:
+        mux += ["-c:a", "aac", "-b:a", "192k"]
+    mux += [str(out_path)]
 
-    ran_ok = False
-    last_err = ""
-    for attempt in ([True, False] if sub_vf else [False]):
-        try:
-            _run(build_cmd(attempt))
-            ran_ok = True
-            break
-        except subprocess.CalledProcessError as e:
-            last_err = e.stderr.decode("utf-8", "ignore")[:400] if e.stderr else str(e)
-            continue
-    if not ran_ok:
-        yield {"type": "error", "message": f"ffmpeg 编码失败：{last_err}"}
+    try:
+        _run(mux)
+    except subprocess.CalledProcessError as e:
+        tail = (e.stderr or b"").decode("utf-8", "ignore")[-400:] if e.stderr else str(e)
+        yield {"type": "error", "message": f"ffmpeg 合成失败：{tail}"}
         return
 
     yield {
@@ -273,37 +207,50 @@ def render_mp4(project_id: str):
     }
 
 
-def download_html(project_id: str) -> str | None:
-    """返回可独立播放的下载用 HTML（注入自动播放运行时）。"""
+def _readme(document: dict) -> str:
+    return (
+        "# 酷码视频工作室 · Remotion 源码工程\n\n"
+        "本压缩包包含可独立渲染的 Remotion 工程，附带当前视频的 ProjectDocument 数据。\n\n"
+        "## 使用\n"
+        "1. `npm install`（依赖：remotion @remotion/bundler @remotion/renderer react react-dom）\n"
+        "2. 渲染当前视频：`node render.mjs --input=inputprops.json --out=out.mp4 --entry=src/remotion/index.tsx`\n"
+        "3. 自定义：编辑 `inputprops.json` 中的 document，或修改 `src/remotion/` 下组件后重新渲染。\n\n"
+        "## 结构\n"
+        "- `src/remotion/` 组件库与合成（VideoComposition + 17 组件）\n"
+        "- `render.mjs` 服务端渲染脚本\n"
+        "- `inputprops.json` 当前视频数据（document + subtitleStyle + watermark）\n"
+    )
+
+
+def download_source(project_id: str) -> bytes | None:
+    """打包可独立渲染的 Remotion 源码工程（含当前视频数据）为 zip 字节。"""
     proj = project_service.get(project_id)
     if not proj:
         return None
     data = project_service.to_dict(proj)
-    html = data.get("html") or ""
-    if not html:
+    document = data.get("document")
+    if not document:
         return None
-    script = data.get("script") or {}
-    pages = script.get("pages") or []
-    durations: list[float] = []
-    for p in pages:
-        idx = p.get("index", 1)
-        wav = MEDIA_DIR / project_id / f"page_{idx}.wav"
-        dur = wav_duration(wav.read_bytes()) if wav.exists() else float(p.get("duration") or 5)
-        durations.append(max(dur, 1.5))
-    return _inject_export_runtime(html, durations)
 
+    sub_style = data.get("subtitle_style") or {}
+    plan = data.get("plan") or "free"
+    input_props = {"document": document, "subtitleStyle": sub_style, "watermark": plan != "pro"}
 
-def _atempo_chain(speed: float) -> str:
-    """atempo 单次范围 0.5~2.0，超出则链式。"""
-    if 0.5 <= speed <= 2.0:
-        return f"{speed}"
-    parts = []
-    s = speed
-    while s > 2.0:
-        parts.append("2.0")
-        s /= 2.0
-    while s < 0.5:
-        parts.append("0.5")
-        s /= 0.5
-    parts.append(f"{s}")
-    return ",".join(f"atempo={p}" for p in parts)
+    src_root = _FRONTEND / "src" / "remotion"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        # remotion 源码（保持 src/remotion 结构）
+        for f in src_root.rglob("*"):
+            if f.is_file() and "__pycache__" not in f.parts:
+                arc = f.relative_to(_FRONTEND).as_posix()
+                zf.write(f, arc)
+        # 渲染脚本与配置
+        if _RENDER_MJS.exists():
+            zf.write(_RENDER_MJS, "render.mjs")
+        cfg = _FRONTEND / "remotion.config.ts"
+        if cfg.exists():
+            zf.write(cfg, "remotion.config.ts")
+        # 当前视频数据
+        zf.writestr("inputprops.json", json.dumps(input_props, ensure_ascii=False, indent=2))
+        zf.writestr("README.md", _readme(document))
+    return buf.getvalue()

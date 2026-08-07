@@ -1,27 +1,17 @@
-// 全局类型定义
+// 全局类型定义（V1.0：以 ProjectDocument 为主数据）
 
-export interface Page {
-  index: number
-  title: string
-  content: string
-  narration: string
-  duration?: number
-}
+export type {
+  ProjectDocument,
+  Page as DocPage,
+  Element as DocElement,
+  SubtitleConfig,
+  SubtitlePosition,
+  AspectRatio,
+  ComponentType,
+  EnterAnimation,
+} from '../remotion/schema/types'
 
-export interface ScriptData {
-  title: string
-  summary?: string
-  pages: Page[]
-}
-
-export interface SubtitleStyle {
-  enabled: boolean
-  font: string
-  color: string
-  size: number
-  position: 'bottom' | 'center' | 'top'
-  background: string
-}
+import type { ProjectDocument, SubtitleConfig } from '../remotion/schema/types'
 
 export interface Voice {
   id: string
@@ -40,14 +30,16 @@ export interface Project {
   title: string
   topic: string
   theme: string
-  script: ScriptData | Record<string, never>
-  html: string
+  document: ProjectDocument | null
   voice: string
   speed: number
   has_tts: boolean
-  subtitle_style: SubtitleStyle | Record<string, never>
+  subtitle_style: SubtitleConfig | Record<string, never>
   status: string
   messages: ChatMessage[]
+  user_id: string
+  plan: string
+  quota_used: number
   created_at: string
   updated_at: string
 }
@@ -55,7 +47,7 @@ export interface Project {
 export type SSEEvent =
   | { type: 'started'; project_id: string }
   | { type: 'delta'; content: string }
-  | { type: 'done'; project_id?: string; script?: ScriptData; html?: string; url?: string; filename?: string }
+  | { type: 'done'; project_id?: string; document?: ProjectDocument; url?: string; filename?: string; percent?: number; message?: string }
   | { type: 'progress'; stage: string; message: string; percent: number; url?: string; filename?: string }
   | { type: 'error'; message: string }
   | { type: 'ok' }
@@ -65,8 +57,7 @@ export type ThemeKey = '商务' | '科技' | '生活' | '美食' | '旅行'
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'system'
-  kind: 'text' | 'script' | 'status' | 'error'
+  kind: 'text' | 'status' | 'error'
   content: string
-  script?: ScriptData
   streaming?: boolean
 }

@@ -1,0 +1,215 @@
+import type { ProjectDocument } from './types'
+
+/** 8 页 demo，用于 Week1 验收 */
+export const DEMO_DOCUMENT: ProjectDocument = {
+  version: 1,
+  meta: {
+    title: '人工智能如何改变工作',
+    topic: '人工智能如何改变工作',
+    aspect: '16:9',
+    fps: 30,
+    width: 1280,
+    height: 720,
+    themeId: 'tech',
+  },
+  pages: [
+    {
+      id: 'p1',
+      index: 1,
+      durationSec: 5,
+      background: { background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%)' },
+      narration: '你有没有想过，人工智能到底会怎样改变我们的工作方式？今天咱们就来聊聊这个话题。',
+      subtitle: 'AI 如何改变我们的工作方式？',
+      elements: [
+        {
+          id: 'p1-e1',
+          type: 'FullBleedBg',
+          props: { overlay: 'rgba(15,23,42,0.4)' },
+          style: {},
+          layout: { x: 0, y: 0, w: 100, h: 100 },
+        },
+        {
+          id: 'p1-e2',
+          type: 'BigTitle',
+          props: { text: 'AI 如何改变工作', subtitle: '2026 趋势解读' },
+          style: { color: '#ffffff', fontSize: 64, fontWeight: 700 },
+          animation: { enter: 'slideUp', delayFrames: 5 },
+          layout: { x: 8, y: 30, w: 84, h: 40 },
+        },
+      ],
+    },
+    {
+      id: 'p2',
+      index: 2,
+      durationSec: 6,
+      background: { background: '#0f172a' },
+      narration: '先说一个数字，麦肯锡预测到 2030 年，全球将有 4 亿个工作岗位被 AI 重塑，不是消失，是重塑。',
+      subtitle: '2030 年 4 亿岗位将被 AI 重塑',
+      elements: [
+        {
+          id: 'p2-e1',
+          type: 'StatNumber',
+          props: { value: '4 亿', label: '2030 年全球岗位将被 AI 重塑', source: '麦肯锡 2025' },
+          style: { color: '#38bdf8', fontSize: 96 },
+          animation: { enter: 'scaleIn' },
+          layout: { x: 10, y: 20, w: 80, h: 50 },
+        },
+        {
+          id: 'p2-e2',
+          type: 'BulletList',
+          props: { items: ['不是消失，是重塑', '重复性工作最先被替代', '创意类岗位需求上升 23%'] },
+          style: { color: '#94a3b8', fontSize: 22 },
+          animation: { enter: 'fadeIn', delayFrames: 15 },
+          layout: { x: 10, y: 65, w: 80, h: 30 },
+        },
+      ],
+    },
+    {
+      id: 'p3',
+      index: 3,
+      durationSec: 5,
+      background: { background: 'linear-gradient(180deg, #1e1b4b, #312e81)' },
+      narration: '咱们看三个已经被 AI 深度改造的行业：编程、设计、客服。',
+      subtitle: '三大行业已被 AI 深度改造',
+      elements: [
+        {
+          id: 'p3-e1',
+          type: 'BigTitle',
+          props: { text: '三大变革行业' },
+          style: { color: '#e0e7ff', fontSize: 48 },
+          animation: { enter: 'slideUp' },
+          layout: { x: 8, y: 8, w: 84, h: 15 },
+        },
+        {
+          id: 'p3-e2',
+          type: 'IconCards',
+          props: {
+            cards: [
+              { icon: '💻', title: '编程', desc: 'Copilot 提升效率 55%' },
+              { icon: '🎨', title: '设计', desc: 'AI 辅助出稿节省 40% 时间' },
+              { icon: '🎧', title: '客服', desc: '80% 常见问题自动解决' },
+            ],
+          },
+          style: { color: '#ffffff' },
+          animation: { enter: 'fadeIn', delayFrames: 10 },
+          layout: { x: 5, y: 28, w: 90, h: 65 },
+        },
+      ],
+    },
+    {
+      id: 'p4',
+      index: 4,
+      durationSec: 6,
+      background: { background: '#0c1222' },
+      narration: '程序员这边，GitHub 的数据显示，用了 AI 辅助编程的开发者，代码提交量平均提升了 55%。',
+      subtitle: 'AI 辅助编程效率提升 55%',
+      elements: [
+        {
+          id: 'p4-e1',
+          type: 'BarChart',
+          props: {
+            title: 'AI 辅助编程效率对比',
+            labels: ['无 AI', 'Copilot', '全栈 AI'],
+            values: [100, 155, 210],
+            unit: '相对效率',
+          },
+          style: { color: '#ffffff', accentColor: '#6366f1' },
+          animation: { enter: 'slideUp' },
+          layout: { x: 8, y: 10, w: 84, h: 80 },
+        },
+      ],
+    },
+    {
+      id: 'p5',
+      index: 5,
+      durationSec: 5,
+      background: { background: '#1a1a2e' },
+      narration: '但 AI 不是万能的。它最擅长的是模式识别和重复任务，创造力、同理心这些还是人类的强项。',
+      subtitle: 'AI 擅长模式识别，人类擅长创造力',
+      elements: [
+        {
+          id: 'p5-e1',
+          type: 'TwoColumn',
+          props: {
+            left: { title: 'AI 擅长', items: ['数据分析', '模式识别', '重复任务', '24/7 运行'] },
+            right: { title: '人类擅长', items: ['创造力', '同理心', '战略决策', '复杂沟通'] },
+          },
+          style: { color: '#ffffff', leftColor: '#6366f1', rightColor: '#f472b6' },
+          animation: { enter: 'slideLeft' },
+          layout: { x: 5, y: 10, w: 90, h: 80 },
+        },
+      ],
+    },
+    {
+      id: 'p6',
+      index: 6,
+      durationSec: 5,
+      background: { background: 'linear-gradient(135deg, #134e4a, #0f766e)' },
+      narration: '有个真实案例，某电商公司引入 AI 客服后，响应时间从 4 小时缩短到 30 秒，客户满意度反而提升了 12%。',
+      subtitle: 'AI 客服：响应 4h→30s，满意度 +12%',
+      elements: [
+        {
+          id: 'p6-e1',
+          type: 'Quote',
+          props: {
+            text: 'AI 不是取代人，而是让每个人都能做更有价值的事。',
+            author: '某电商 CTO',
+          },
+          style: { color: '#ffffff', fontSize: 32 },
+          animation: { enter: 'fadeIn' },
+          layout: { x: 10, y: 25, w: 80, h: 50 },
+        },
+      ],
+    },
+    {
+      id: 'p7',
+      index: 7,
+      durationSec: 6,
+      background: { background: '#0f172a' },
+      narration: '那普通人该怎么应对？三个建议：学会用 AI 工具、培养不可替代的能力、保持终身学习。',
+      subtitle: '三个建议：用 AI、培养能力、终身学习',
+      elements: [
+        {
+          id: 'p7-e1',
+          type: 'BigTitle',
+          props: { text: '普通人如何应对？' },
+          style: { color: '#38bdf8', fontSize: 44 },
+          animation: { enter: 'slideUp' },
+          layout: { x: 8, y: 8, w: 84, h: 15 },
+        },
+        {
+          id: 'p7-e2',
+          type: 'BulletList',
+          props: {
+            items: [
+              '① 学会使用 AI 工具（ChatGPT、Copilot 等）',
+              '② 培养创造力、沟通力等软技能',
+              '③ 保持终身学习，每 2-3 年更新技能栈',
+            ],
+          },
+          style: { color: '#e2e8f0', fontSize: 24 },
+          animation: { enter: 'fadeIn', delayFrames: 12 },
+          layout: { x: 8, y: 28, w: 84, h: 65 },
+        },
+      ],
+    },
+    {
+      id: 'p8',
+      index: 8,
+      durationSec: 5,
+      background: { background: 'linear-gradient(135deg, #312e81, #6366f1)' },
+      narration: '总结一下，AI 不会抢走你的工作，但会用 AI 的人会抢走不会用 AI 的人的工作。现在开始行动吧！',
+      subtitle: '会用 AI 的人，将领先不会用的人',
+      elements: [
+        {
+          id: 'p8-e1',
+          type: 'BigTitle',
+          props: { text: '现在开始行动', subtitle: '酷码视频工作室' },
+          style: { color: '#ffffff', fontSize: 56, fontWeight: 700 },
+          animation: { enter: 'scaleIn' },
+          layout: { x: 10, y: 30, w: 80, h: 40 },
+        },
+      ],
+    },
+  ],
+}

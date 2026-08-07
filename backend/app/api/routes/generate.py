@@ -1,4 +1,4 @@
-"""生成与修改路由：脚本 / HTML / 编辑 / 剪辑，全部 SSE 流式。
+"""生成与修改路由（V1.0）：文档生成 + 增量修改 + 页面剪辑，全部 SSE 流式。
 
 生成在独立守护线程中执行：客户端断开（如刷新）后线程继续跑完并落库，
 刷新后的客户端通过轮询项目 status 即可拿到结果，不会重复生成。
@@ -8,12 +8,14 @@ import json
 import queue
 import threading
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
-from app.ai import html_edit, html_gen, script_gen
-from app.schemas.project import EditRequest, HtmlRequest, ScriptRequest
-from app.services import project_service
+from app.ai import doc_edit, doc_gen
+from app.api.routes.auth import current_user
+from app.models.user import User
+from app.schemas.project import DocEditRequest, DocRequest
+from app.services import project_service, user_service
 
 router = APIRouter()
 
@@ -65,31 +67,39 @@ def _stream_response(pid: str | None, worker):
     )
 
 
-@router.post("/script")
-def gen_script(req: ScriptRequest):
-    """流式生成/修订脚本。无 project_id 则新建项目，首事件返回 started(pid)。"""
+@router.post("/doc")
+def gen_doc(req: DocRequest, user: User = Depends(current_user)):
+    """V1.0：流式生成完整 ProjectDocument。无 project_id 则新建。"""
+
+    # 配额校验（演示用户与 Pro 不受限）
+    if not user_service.can_generate(user):
+        raise HTTPException(
+            status_code=402,
+            detail="本月免费配额已用完，升级 Pro 即可无限生成",
+        )
 
     proj = project_service.get(req.project_id) if req.project_id else None
     if proj:
         pid = proj.id
-        prev_script = project_service.to_dict(proj).get("script") or None
     else:
-        pid = project_service.create(topic=req.topic, theme=req.theme).id
-        prev_script = None
-    project_service.set_status(pid, "generating_script")
+        pid = project_service.create(topic=req.topic, theme=req.theme, user_id=user.id).id
+    project_service.set_status(pid, "generating_doc")
 
     def worker(q):
         try:
             buf: list[str] = []
-            for delta in script_gen.stream(
-                req.topic, req.feedback, prev_script, use_pro=req.use_pro
+            for delta in doc_gen.stream(
+                req.topic, req.aspect, req.theme,
+                context=req.context, template=req.template, use_pro=req.use_pro,
             ):
                 buf.append(delta)
                 _put(q, ("delta", delta))
-            script = script_gen.parse("".join(buf))
-            project_service.save_script(pid, script)
+            document = doc_gen.parse("".join(buf))
+            project_service.save_document(pid, document)
+            project_service.save_version(pid, document, label="生成视频")
+            user_service.increment_quota(user.id)
             project_service.set_status(pid, "idle")
-            _put(q, ("done", {"type": "done", "project_id": pid, "script": script}))
+            _put(q, ("done", {"type": "done", "project_id": pid, "document": document}))
         except Exception as e:  # noqa: BLE001
             project_service.set_status(pid, "error")
             _put(q, ("error", str(e)))
@@ -97,61 +107,42 @@ def gen_script(req: ScriptRequest):
     return _stream_response(pid, worker)
 
 
-@router.post("/html")
-def gen_html(req: HtmlRequest):
-    """流式生成 HTML 视频。"""
+@router.post("/doc-edit")
+def gen_doc_edit(req: DocEditRequest):
+    """V1.0：增量修改文档（点选元素 / 选中页 / 自然语言 ops）。"""
 
     pid = req.project_id
-    if pid:
-        project_service.set_status(pid, "generating_html")
+    proj = project_service.get(pid) if pid else None
+    if not proj or not proj.document:
+        return StreamingResponse(
+            iter([_sse({"type": "error", "message": "项目无文档，请先生成视频"})]),
+            media_type="text/event-stream", headers=_STREAM_HEADERS,
+        )
+
+    document = project_service.to_dict(proj).get("document") or {}
+    project_service.set_status(pid, "generating_edit")
 
     def worker(q):
         try:
             buf: list[str] = []
-            for delta in html_gen.stream(req.script, req.theme, use_pro=req.use_pro):
-                buf.append(delta)
-                _put(q, ("delta", delta))
-            html = html_gen.clean("".join(buf))
-            if pid:
-                project_service.save_html(pid, html)
-                project_service.set_status(pid, "idle")
-            _put(q, ("done", {"type": "done", "project_id": pid, "html": html}))
-        except Exception as e:  # noqa: BLE001
-            if pid:
-                project_service.set_status(pid, "error")
-            _put(q, ("error", str(e)))
-
-    return _stream_response(pid, worker)
-
-
-@router.post("/edit")
-def gen_edit(req: EditRequest):
-    """流式修改 HTML（点选修改 / 对话修改 / 剪辑指令）。"""
-
-    pid = req.project_id
-    if pid:
-        project_service.set_status(pid, "generating_edit")
-
-    def worker(q):
-        try:
-            buf: list[str] = []
-            for delta in html_edit.stream(
-                req.html,
-                req.instruction,
-                req.selector,
-                req.element_html,
+            for delta in doc_edit.stream(
+                document, req.instruction,
+                page_id=req.page_id, element_id=req.element_id,
                 use_pro=req.use_pro,
             ):
                 buf.append(delta)
                 _put(q, ("delta", delta))
-            html = html_edit.clean("".join(buf))
-            if pid:
-                project_service.save_html(pid, html)
-                project_service.set_status(pid, "idle")
-            _put(q, ("done", {"type": "done", "project_id": pid, "html": html}))
+            new_doc = doc_edit.apply(
+                "".join(buf), page_id=req.page_id, element_id=req.element_id,
+            )
+            from app.ai.doc_schema import validate_document
+            new_doc = validate_document(new_doc)
+            project_service.save_document(pid, new_doc)
+            project_service.save_version(pid, new_doc, label=f"修改：{req.instruction[:24]}")
+            project_service.set_status(pid, "idle")
+            _put(q, ("done", {"type": "done", "project_id": pid, "document": new_doc}))
         except Exception as e:  # noqa: BLE001
-            if pid:
-                project_service.set_status(pid, "error")
+            project_service.set_status(pid, "error")
             _put(q, ("error", str(e)))
 
     return _stream_response(pid, worker)
@@ -166,7 +157,10 @@ def page_action(project_id: str, body: dict):
     proj = project_service.apply_page_action(project_id, action, index, target)
     if not proj:
         return {"ok": False, "message": "操作失败：项目或页面不存在"}
+    data = project_service.to_dict(proj)
+    if data.get("document"):
+        project_service.save_version(project_id, data["document"], label=f"{action}第{index}页")
     return {
         "ok": True,
-        "project": project_service.to_dict(proj),
+        "project": data,
     }

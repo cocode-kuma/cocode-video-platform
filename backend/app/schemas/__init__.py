@@ -5,7 +5,6 @@ from app.schemas.project import (
     ProjectCreate,
     ProjectOut,
     ProjectSummary,
-    ScriptRequest,
     SubtitleStyle,
 )
 
@@ -14,7 +13,6 @@ __all__ = [
     "ProjectOut",
     "ProjectSummary",
     "ProjectUpdate",
-    "ScriptRequest",
     "SubtitleStyle",
     "PageUpdate",
 ]
