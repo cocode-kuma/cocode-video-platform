@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { num, str, toCss } from '../utils'
+import { num, str, toCss, pickStyle } from '../utils'
 import { PALETTE } from './LineChart'
 
 interface Segment {
@@ -28,7 +28,8 @@ function arcPath(cx: number, cy: number, r: number, startAngle: number, endAngle
 
 export function PieChart({ props, style, animStyle }: Props) {
   const segments = (Array.isArray(props.segments) ? props.segments : []) as Segment[]
-  const css = { ...toCss(style), ...animStyle, color: (style.color as string) || '#fff' } as CSSProperties
+  const color = pickStyle(style, 'color') || '#fff'
+  const css = { ...toCss(style), ...animStyle, color } as CSSProperties
   const total = segments.reduce((a, s) => a + num(s.value, 0), 0) || 1
   let angle = 0
   const slices = segments.map((s, i) => {

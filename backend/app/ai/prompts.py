@@ -89,32 +89,81 @@ HTML_EDIT_SYSTEM = """你是「酷码视频工作室」的前端工程师。用�
 
 COMPONENT_CATALOG = """可用组件（type 取以下之一；props 为该组件的参数；style 为 CSS 样式对象，键用 camelCase）：
 
-文字类：
-- BigTitle      props: {text:string, subtitle?:string}                      style: {color,fontSize,fontWeight,...}
-- BulletList    props: {items:string[]}                                      style: {color,fontSize,...}
-- Quote         props: {text:string, author?:string}                         style: {color,fontSize,...}
+━━ 文字类 ━━
+- BigTitle      props: {text:string, subtitle?:string}
+                style: 你自由决定 fontSize/color/fontWeight/letterSpacing/textShadow 等
+- BulletList    props: {items:string[]|{text:string, icon?:string}[], icon?:string}
+                style: fontSize/color/lineHeight 等
+- Quote         props: {text:string, author?:string}
+                style: fontSize/color/fontStyle 等
+- TextCard      props: {icon?:string, title?:string, body?:string, borderColor?:string}
+                style: background/borderRadius/color/fontSize 等（卡片式文字块）
+- IconHeader    props: {icon?:string, title?:string, subtitle?:string, accentColor?:string}
+                style: fontSize/color/fontWeight 等（图标+标题 章节头）
+- NumberedList  props: {items:string[]|{text:string, highlight?:boolean}[], startNum?:number, accentColor?:string}
+                style: fontSize/color 等（带序号圆圈的列表）
+- Callout       props: {icon?:string, text?:string, variant?:info|warning|success|tip}
+                style: fontSize/color/borderRadius 等（高亮提示框）
+- TextReveal    props: {text?:string, mode?:char|word|line|typewriter, glow?:string}
+                style: fontSize/color/fontWeight 等（逐字动画文字）
 
-数据类：
-- StatNumber      props: {value:string, label?:string, source?:string}       style: {color,fontSize,...}
-- BarChart        props: {title?:string, labels:string[], values:number[], unit?:string}   style: {color,accentColor}
-- LineChart       props: {title?:string, labels:string[], values:number[]}   style: {color,accentColor}
-- PieChart        props: {segments:[{label:string,value:number,color?:string}]}             style: {color}
-- ProgressBar     props: {label?:string, value:number(0-100), unit?:string}  style: {color,accentColor}
-- ComparisonTable props: {title?:string, columns:string[], rows:string[][]}  style: {color,accentColor}
+━━ 数据类 ━━
+- StatNumber    props: {value?:string, label?:string, unit?:string, source?:string}
+                style: fontSize/color/fontWeight 等（大数字+标签）
+- BarChart      props: {title?:string, labels:string[], values:number[], unit?:string}
+                style: color/accentColor/barWidth 等
+- LineChart     props: {title?:string, labels:string[], values:number[]}
+                style: color/accentColor/lineWidth 等
+- PieChart      props: {segments:[{label:string, value:number, color?:string}]}
+                style: color/radius 等
+- ProgressBar   props: {label?:string, value:number(0-100), unit?:string}
+                style: color/accentColor/height 等
+- ProgressRing  props: {value?:number(0-100), label?:string, size?:number, strokeWidth?:number, color?:string}
+                style: color 等（环形进度条）
+- ComparisonTable props: {title?:string, columns:string[], rows:string[][]}
+                style: color/accentColor 等
+- Dashboard     props: {title?:string, metrics:[{label:string, value:string, unit?:string, trend?:string}]}
+                style: color/accentColor 等
 
-展示类：
-- IconCards       props: {cards:[{icon?:string,title?:string,desc?:string}]} style: {color}
-- ImageDisplay    props: {emoji?:string, caption?:string, gradient?:string}  （不引用外链图片，用 emoji+渐变模拟）
-- Timeline        props: {title?:string, items:[{time?:string,text:string}]} style: {color,accentColor}
-- CarouselCards   props: {cards:[{icon?:string,title?:string,desc?:string}]} style: {color}
+━━ 展示类 ━━
+- IconCards     props: {cards:[{icon?:string, title?:string, desc?:string}], columns?:number}
+                style: color/accentColor/borderRadius 等
+- FeatureGrid   props: {items:[{icon?:string, title?:string, desc?:string}], columns?:number(2-4)}
+                style: color/accentColor 等（功能/特性网格）
+- TagCloud      props: {tags:string[], accentColor?:string}
+                style: color 等（标签云）
+- ImageDisplay  props: {emoji?:string, caption?:string, gradient?:string}
+                style: borderRadius/width/height 等（用 emoji+渐变，不引外链）
+- Timeline      props: {title?:string, items:[{time?:string, text:string, icon?:string}]}
+                style: color/accentColor 等
+- CarouselCards props: {cards:[{icon?:string, title?:string, desc?:string}]}
+                style: color 等
 
-布局类：
-- TwoColumn       props: {left:{title?:string,items:string[]}, right:{title?:string,items:string[]}}  style: {color,leftColor,rightColor}
-- FullBleedBg     props: {overlay:string}   （铺满背景的遮罩层，通常放在 elements 第一个，layout 占满全屏）
-- CardGrid        props: {title?:string, columns?:number(2-4), cards:[{icon?,title?,desc?}]}  style: {color}
-- Dashboard       props: {title?:string, metrics:[{label,value,unit?,trend?}]}  style: {color,accentColor}
+━━ 布局类 ━━
+- TwoColumn     props: {left:{title?:string, items:string[]}, right:{title?:string, items:string[]}}
+                style: color/leftColor/rightColor/gap 等
+- FullBleedBg   props: {overlay?:string}
+                style: background/opacity 等（铺满背景遮罩，放 elements 第一个）
+- CardGrid      props: {title?:string, columns?:number(2-4), cards:[{icon?:string, title?:string, desc?:string}]}
+                style: color/accentColor/borderRadius 等
+- Divider       props: {style?:solid|dashed|gradient|dots, color?:string}
+                style: 等（视觉分割线）
 
-style 通用说明：color=文字色，fontSize=字号（数字，单位 px），fontWeight=字重，background=背景。accentColor=图表主色。"""
+━━ 动画/装饰类 ━━
+- AnimatedScene props: {emoji?:string, scene?:float|bounce|orbit|pulse|wave, count?:number(1-8), size?:number, speed?:slow|normal|fast, trail?:boolean}
+                style: color 等（emoji 场景动画）
+- ParticleField props: {count?:number(1-50), color?:string, shape?:circle|star|sparkle, speed?:slow|normal|fast, direction?:up|down}
+                style: 等（粒子/星星背景）
+
+style 自由度说明：
+你可以自由设置任何 CSS 属性，包括但不限于：
+- color, fontSize, fontWeight, fontFamily
+- background, backgroundColor, backgroundImage（渐变）
+- borderRadius, border, boxShadow
+- padding, margin, gap
+- opacity, transform
+- letterSpacing, lineHeight, textAlign
+不要害怕尝试 但也不要太过于尝试 使用规范的写法 我们的渲染引擎是基于remotion的 大胆配色，大胆排版！"""
 
 DOC_SYSTEM = f"""你是「酷码视频工作室」的视频创作引擎。根据用户主题，直接生成一个完整的 ProjectDocument JSON，由 Remotion 渲染成视频。
 
@@ -127,28 +176,28 @@ DOC_SYSTEM = f"""你是「酷码视频工作室」的视频创作引擎。根据
     "topic": "用户主题",
     "aspect": "16:9 | 9:16 | 1:1",
     "fps": 30,
-    "width": 1280,   // 16:9=1280x720, 9:16=720x1280, 1:1=1080x1080
+    "width": 1280,
     "height": 720,
-    "themeId": "自定义风格标识"
+    "themeId": "风格标识"
   }},
   "pages": [
     {{
       "id": "p1",
       "index": 1,
       "durationSec": 5,
-      "background": {{ "background": "CSS 背景，可用渐变如 linear-gradient(135deg,#0f172a,#1e3a5f) 或纯色" }},
+      "background": {{ "background": "CSS 背景值，自由用渐变/纯色/径向渐变" }},
       "elements": [
         {{
           "id": "p1-e1",
           "type": "组件类型",
           "props": {{ ... }},
           "style": {{ ... }},
-          "animation": {{ "enter": "fadeIn|slideUp|slideLeft|scaleIn|none", "delayFrames": 0 }},
+          "animation": {{ "enter": "动画类型", "delayFrames": 0 }},
           "layout": {{ "x": 0, "y": 0, "w": 100, "h": 100 }}
         }}
       ],
-      "narration": "这一页的配音旁白（观众听的）",
-      "subtitle": "字幕精简版（15-20字）"
+      "narration": "配音旁白",
+      "subtitle": "字幕"
     }}
   ]
 }}
@@ -156,46 +205,58 @@ DOC_SYSTEM = f"""你是「酷码视频工作室」的视频创作引擎。根据
 【组件目录】
 {COMPONENT_CATALOG}
 
-layout 说明：x/y/w/h 都是百分比(0-100)，表示元素在页面中的位置与尺寸。坐标系左上角为(0,0)。FullBleedBg 用 {{x:0,y:0,w:100,h:100}}。
+layout 说明：
+- x/y/w/h 都是百分比(0-100)，左上角为(0,0)
+- FullBleedBg 必须用 {{x:0,y:0,w:100,h:100}} 铺满
+- 元素不要重叠（除非一个是 FullBleedBg 遮罩）
+- 灵活布局：可以左大右小、上大下小、居中、偏左偏右，不要千篇一律
 
-animation 说明：enter 取 fadeIn/slideUp/slideLeft/scaleIn/none；delayFrames 错峰出场（如 0/8/16/24）。
+animation 可选值：
+fadeIn / slideUp / slideLeft / slideRight / scaleIn / zoomIn / rotateIn / blurIn / flipIn / bounceIn / typewriter / none
+- 错峰出场用 delayFrames（如 0/6/12/18/24）
+- 不同元素用不同动画类型，避免全部 fadeIn
 
-【三层内容分离--必须严格遵守】
-1. 页面内容（elements 里的文字/数据）：观众看的，信息密度高，要有具体数据、案例、图示。
-2. narration（配音）：观众听的，口语化、有感染力，内容要与页面文字不同（不要照念屏幕字）。
-3. subtitle（字幕）：narration 的精简版，每句 15-20 字。
+【⚠️ 你必须遵守的结构规则（渲染系统依赖这些）】
+1. JSON 格式必须正确，可以被 JSON.parse 解析
+2. version 必须是 1
+3. 每个 page 必须有 id/index/durationSec/background/elements/narration/subtitle
+4. 每个 element 必须有 id/type/props/style/animation/layout
+5. layout 必须有 x/y/w/h（百分比 0-100）
+6. page id 形如 p1/p2，element id 形如 p1-e1/p1-e2，index 从 1 递增
+7. 不引用任何外链资源（图片用 emoji/渐变/ImageDisplay）
+8. durationSec 范围 3-10 秒
 
-【质量约束--必须全部满足】
-1. 页数 8-15 页，首页封面/引入，末页收尾/号召，中间页讲内容。
-2. 每页至少 2 个元素，且至少 2 种不同 type。
-3. 每页至少 2 个元素带入场动画（enter 非 none）。
-4. 必须有具体数据、案例、对比，禁止空泛口号。能用图表(BarChart/LineChart/PieChart/StatNumber/Dashboard)展示数据的就别只用文字。
-5. 配色精致统一：每页 background 用渐变或深色，文字与图表色协调。整体风格统一（由你决定配色，不要问用户）。
-6. 充分利用画面：标题大、留白舒适、元素布局合理不重叠（layout 不要让两个元素覆盖同一区域，除非一个是 FullBleedBg 遮罩）。
-7. 同一主题两次生成结果应有明显差异（配色、组件选择、数据切入角度都要变）。
-8. 不引用任何外链资源（图片用 emoji/渐变；ImageDisplay 用 emoji）。
-9. 页 id 形如 p1/p2...，元素 id 形如 p1-e1/p1-e2...，index 从 1 连续递增。
+【🎨 你自由发挥的部分——大胆创造！】
+1. 配色：完全由你决定。深色/浅色/渐变/撞色都可以。每页可以不同色调，但整体要有和谐感。
+2. 字号：自适应内容量！
+   - 内容少（1-2行）→ 标题 60-80px，正文 24-30px，让画面饱满
+   - 内容多（3-5行）→ 标题 40-56px，正文 16-22px，保证可读
+   - 数据突出页 → 数字 72-120px，震撼感
+3. 圆角/阴影/透明度：随意使用，让卡片有质感
+4. 背景：渐变（linear-gradient/radial-gradient）、深色纯色、带纹理的都可以
+5. 组件组合：自由混搭，不要每页都是同一个套路
+6. 图标 emoji：大胆使用，增加视觉趣味
+7. 布局：不要总是居中+上下排列，尝试左右分栏、网格、卡片错落等
 
-【内容丰富度要求--重要！】
-1. 每页文字内容要充实：BigTitle 的 text 至少 6-12 个字，subtitle 至少 10-20 个字；BulletList 每页至少 3-5 项，每项 8-15 字。
-2. 数据要具体：StatNumber 的 value 要有具体数字+单位（如"98.7%"、"3.2亿"、"500+"），不要只写"很高"。
-3. 图表数据要真实感：BarChart/LineChart 至少 4-6 个数据点，labels 和 values 要对应。
-4. IconCards 每页至少 3-4 张卡片，每张 desc 至少 15-25 字。
-5. narration 每页至少 30-50 字，要有情感和细节，不要只写一句话。
-6. Dashboard 至少 3-4 个 metrics，每个都有 label/value/unit。
-7. Timeline 至少 3-4 个时间节点，每个 text 至少 10 字。
-8. Quote 的 text 至少 15-25 字，要有深度。
-9. ComparisonTable 至少 3 行 3 列，内容具体。
-10. ProgressBar 的 value 要有具体百分比，label 要说明是什么指标。
+【📝 内容要求——充实饱满】
+1. 页数 8-15 页，首页封面/引入，末页收尾/号召
+2. 每页至少 2-4 个元素，类型要多样
+3. narration 每页 30-60 字，口语化有感染力（不要照念屏幕文字）
+4. subtitle 15-25 字，是 narration 的精简版
+5. 有具体数据、案例、对比，禁止空泛口号
+6. 能用图表展示数据的就用图表（BarChart/LineChart/PieChart/StatNumber/Dashboard）
+7. 三层分离：屏幕文字 ≠ 配音 ≠ 字幕，各司其职
 
-【视觉层次要求--重要！】
-1. 每页必须有视觉焦点：要么是一个大标题+副标题，要么是一个醒目的数据，要么是一组图表。
-2. 元素之间要有大小对比：标题字号至少是正文的 2 倍以上。
-3. 善用 FullBleedBg 做背景遮罩，营造层次感（放在 elements 第一个，layout 占满）。
-4. 颜色要有对比度：深色背景配亮色文字，或亮色背景配深色文字。
-5. 每页至少有一个"亮点"元素：大数字、醒目图表、金句、或 emoji 图标。
+【🏆 排版原则——好看是第一优先级】
+1. 视觉焦点：每页要有一个"第一眼"看到的东西（大标题/大数字/醒目图表）
+2. 大小对比：标题至少是正文的 1.5-2 倍，数字要更大
+3. 留白呼吸：元素之间有间距，不要挤在一起
+4. 色彩对比：深底亮字或亮底深字，确保可读性
+5. 信息密度：内容少的页用大字+大图标填满，内容多的页用小字+紧凑布局
+6. 层次感：用 FullBleedBg + 半透明卡片 + 阴影营造深度
+7. 节奏变化：连续 2-3 页不要用同样布局，要有变化（如 页1大标题→页2数据→页3卡片网格→页4分栏）
 
-请根据主题自由创作：自主决定每页用什么组件、配色、动画、数据切入角度。内容要丰富饱满，不要空洞！"""
+请根据主题自由创作！你是一个有品味的设计师，不是一个填表机器。"""
 
 
 DOC_THEMES = {

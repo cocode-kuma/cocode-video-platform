@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { num, str, strArr, toCss } from '../utils'
+import { num, str, strArr, toCss, pickStyle, pickNum } from '../utils'
 
 interface Props {
   props: Record<string, unknown>
@@ -13,8 +13,10 @@ export function LineChart({ props, style, animStyle }: Props) {
   const labels = strArr(props.labels)
   const raw = Array.isArray(props.values) ? props.values : []
   const values = raw.map((v) => num(v))
-  const accent = (style.accentColor as string) || '#6366f1'
-  const css = { ...toCss(style), ...animStyle, color: (style.color as string) || '#fff' } as CSSProperties
+  const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
+  const color = pickStyle(style, 'color') || '#fff'
+  const lineWidth = pickNum(style, 'lineWidth', 'line-width') || 1.2
+  const css = { ...toCss(style), ...animStyle, color } as CSSProperties
 
   const n = values.length
   const max = Math.max(...values, 1)
@@ -44,7 +46,7 @@ export function LineChart({ props, style, animStyle }: Props) {
             </linearGradient>
           </defs>
           <path d={area} fill="url(#lc-fill)" />
-          <path d={line} fill="none" stroke={accent} strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" />
+          <path d={line} fill="none" stroke={accent} strokeWidth={lineWidth} strokeLinejoin="round" strokeLinecap="round" />
           {pts.map((p, i) => (
             <circle key={i} cx={p.x} cy={p.y} r="1.4" fill={accent} />
           ))}

@@ -17,7 +17,7 @@ interface Props {
   animStyle: CSSProperties
 }
 
-const SPEEDS = { slow: '12s', normal: '8s', fast: '5s' }
+const SPEEDS: Record<string, string> = { slow: '12s', normal: '8s', fast: '5s' }
 
 export function WaveBackground({ props, style, animStyle }: Props) {
   const layers = Math.min(Number(props.layers) || 2, 3)

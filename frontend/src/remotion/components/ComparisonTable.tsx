@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Props {
   props: Record<string, unknown>
@@ -10,13 +10,16 @@ interface Props {
 export function ComparisonTable({ props, style, animStyle }: Props) {
   const columns = (Array.isArray(props.columns) ? props.columns : []).map((c) => str(c))
   const rows = (Array.isArray(props.rows) ? props.rows : []) as unknown[][]
-  const accent = (style.accentColor as string) || '#6366f1'
-  const css = { ...toCss(style), ...animStyle, color: (style.color as string) || '#fff' } as CSSProperties
+  const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
+  const color = pickStyle(style, 'color') || '#fff'
+  const fontSize = pickNum(style, 'fontSize', 'font-size') || 18
+  const headerSize = pickNum(style, 'headerFontSize', 'header-font-size') || 26
+  const css = { ...toCss(style), ...animStyle, color } as CSSProperties
 
   return (
     <div style={{ ...css, display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {props.title ? <div style={{ fontSize: 26, fontWeight: 600, marginBottom: 16 }}>{str(props.title)}</div> : null}
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 18 }}>
+      {props.title ? <div style={{ fontSize: headerSize, fontWeight: 600, marginBottom: 16 }}>{str(props.title)}</div> : null}
+      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize }}>
         <thead>
           <tr>
             {columns.map((c, i) => (

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Props {
   props: Record<string, unknown>
@@ -8,8 +8,11 @@ interface Props {
 }
 
 export function StatNumber({ props, style, animStyle }: Props) {
-  const color = (style.color as string) || '#fff'
-  const accent = (style.accentColor as string) || '#6366f1'
+  const color = pickStyle(style, 'color') || '#fff'
+  const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
+  const fontSize = pickNum(style, 'fontSize', 'font-size') || 72
+  const fontWeight = pickNum(style, 'fontWeight', 'font-weight') || 900
+  const letterSpacing = pickStyle(style, 'letterSpacing', 'letter-spacing')
   const css = {
     ...toCss(style),
     ...animStyle,
@@ -46,11 +49,11 @@ export function StatNumber({ props, style, animStyle }: Props) {
           style={{
             position: 'relative',
             zIndex: 1,
-            fontSize: style.fontSize || 72,
-            fontWeight: 900,
+            fontSize,
+            fontWeight,
             lineHeight: 1,
             color,
-            letterSpacing: '-0.03em',
+            letterSpacing: letterSpacing || '-0.03em',
             textShadow: `0 0 40px ${accent}60`,
           }}
         >

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { num, str, toCss } from '../utils'
+import { num, str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Card {
   title?: string
@@ -16,11 +16,18 @@ interface Props {
 export function CardGrid({ props, style, animStyle }: Props) {
   const cards = (Array.isArray(props.cards) ? props.cards : []) as Card[]
   const cols = Math.max(2, Math.min(4, num(props.columns, 3)))
-  const css = { ...toCss(style), ...animStyle, color: (style.color as string) || '#fff' } as CSSProperties
+  const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
+  const color = pickStyle(style, 'color') || '#fff'
+  const cardBg = pickStyle(style, 'cardBackground', 'card-background') || 'rgba(255,255,255,0.07)'
+  const cardRadius = pickNum(style, 'cardBorderRadius', 'card-border-radius') || 16
+  const cardPadding = pickNum(style, 'cardPadding', 'card-padding') || 22
+  const cardBorder = pickStyle(style, 'cardBorder', 'card-border') || '1px solid rgba(255,255,255,0.1)'
+  const titleSize = pickNum(style, 'titleFontSize', 'title-font-size') || 28
+  const css = { ...toCss(style), ...animStyle, color } as CSSProperties
 
   return (
     <div style={{ ...css, display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {props.title ? <div style={{ fontSize: 28, fontWeight: 600, marginBottom: 18 }}>{str(props.title)}</div> : null}
+      {props.title ? <div style={{ fontSize: titleSize, fontWeight: 600, marginBottom: 18 }}>{str(props.title)}</div> : null}
       <div
         style={{
           flex: 1,
@@ -33,13 +40,14 @@ export function CardGrid({ props, style, animStyle }: Props) {
           <div
             key={i}
             style={{
-              background: 'rgba(255,255,255,0.07)',
-              borderRadius: 16,
-              padding: 22,
+              background: cardBg,
+              borderRadius: cardRadius,
+              padding: cardPadding,
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
-              border: '1px solid rgba(255,255,255,0.1)',
+              border: cardBorder,
+              borderTop: `3px solid ${accent}`,
             }}
           >
             {c.icon ? <div style={{ fontSize: 34, marginBottom: 10 }}>{str(c.icon)}</div> : null}

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Metric {
   label?: string
@@ -16,28 +16,34 @@ interface Props {
 
 export function Dashboard({ props, style, animStyle }: Props) {
   const metrics = (Array.isArray(props.metrics) ? props.metrics : []) as Metric[]
-  const accent = (style.accentColor as string) || '#6366f1'
-  const css = { ...toCss(style), ...animStyle, color: (style.color as string) || '#fff' } as CSSProperties
+  const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
+  const color = pickStyle(style, 'color') || '#fff'
+  const cardBg = pickStyle(style, 'cardBackground', 'card-background') || 'rgba(255,255,255,0.06)'
+  const cardRadius = pickNum(style, 'cardBorderRadius', 'card-border-radius') || 16
+  const cardPadding = pickNum(style, 'cardPadding', 'card-padding') || 26
+  const titleSize = pickNum(style, 'titleFontSize', 'title-font-size') || 28
+  const valueSize = pickNum(style, 'valueFontSize', 'value-font-size') || 42
+  const css = { ...toCss(style), ...animStyle, color } as CSSProperties
   const cols = metrics.length <= 2 ? metrics.length : 2
 
   return (
     <div style={{ ...css, display: 'flex', flexDirection: 'column', height: '100%' }}>
-      {props.title ? <div style={{ fontSize: 28, fontWeight: 600, marginBottom: 18 }}>{str(props.title)}</div> : null}
+      {props.title ? <div style={{ fontSize: titleSize, fontWeight: 600, marginBottom: 18 }}>{str(props.title)}</div> : null}
       <div style={{ flex: 1, display: 'grid', gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 18 }}>
         {metrics.map((m, i) => (
           <div
             key={i}
             style={{
-              background: 'rgba(255,255,255,0.06)',
-              borderRadius: 16,
-              padding: 26,
+              background: cardBg,
+              borderRadius: cardRadius,
+              padding: cardPadding,
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
               borderTop: `3px solid ${accent}`,
             }}
           >
-            <div style={{ fontSize: 42, fontWeight: 800, lineHeight: 1, color: accent }}>
+            <div style={{ fontSize: valueSize, fontWeight: 800, lineHeight: 1, color: accent }}>
               {str(m.value)}
               <span style={{ fontSize: 20, opacity: 0.8, marginLeft: 4 }}>{str(m.unit)}</span>
             </div>

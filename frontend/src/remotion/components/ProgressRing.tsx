@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, num, toCss } from '../utils'
+import { str, num, toCss, pickStyle, pickNum } from '../utils'
 
 /**
  * ProgressRing - 环形进度动画
@@ -23,10 +23,10 @@ export function ProgressRing({ props, style, animStyle }: Props) {
   const label = str(props.label || `${value}%`)
   const size = Number(props.size) || 120
   const strokeWidth = Number(props.strokeWidth) || 8
-  const color = str(props.color || '#6366f1')
-  const bgColor = str(props.bgColor || '#ffffff20')
+  const color = pickStyle(style, 'ringColor', 'ring-color') || str(props.color || '#6366f1')
+  const bgColor = pickStyle(style, 'bgColor', 'bg-color') || str(props.bgColor || '#ffffff20')
   const animated = props.animated !== false
-  const textColor = (style.color as string) || '#fff'
+  const textColor = pickStyle(style, 'color') || '#fff'
   const css = {
     ...toCss(style),
     ...animStyle,

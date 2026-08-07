@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, num, toCss } from '../utils'
+import { str, toCss } from '../utils'
 
 /**
  * ParticleField - 动态粒子/星星背景
@@ -17,12 +17,12 @@ interface Props {
   animStyle: CSSProperties
 }
 
-const SPEEDS = { slow: '8s', normal: '5s', fast: '3s' }
+const SPEEDS: Record<string, [number, number]> = { slow: [6, 10], normal: [3, 6], fast: [1.5, 3] }
 
 export function ParticleField({ props, style, animStyle }: Props) {
   const count = Math.min(Number(props.count) || 20, 50)
   const particleColor = str(props.color || '#fff')
-  const speed = SPEEDS[str(props.speed) || 'normal'] || SPEEDS.normal
+  const [durMin, durMax] = SPEEDS[str(props.speed) || 'normal'] || SPEEDS.normal
   const shape = str(props.shape || 'sparkle')
   const direction = str(props.direction || 'up')
   const css = { ...toCss(style), ...animStyle, overflow: 'hidden', position: 'relative' } as CSSProperties
@@ -33,7 +33,7 @@ export function ParticleField({ props, style, animStyle }: Props) {
     const endY = direction === 'up' ? -20 - Math.random() * 20 : 100 + Math.random() * 20
     const size = 2 + Math.random() * 6
     const delay = `${(Math.random() * 5).toFixed(1)}s`
-    const duration = `${(3 + Math.random() * 5).toFixed(1)}s`
+    const duration = `${(durMin + Math.random() * (durMax - durMin)).toFixed(1)}s`
     const opacity = 0.3 + Math.random() * 0.7
 
     const keyframes = `

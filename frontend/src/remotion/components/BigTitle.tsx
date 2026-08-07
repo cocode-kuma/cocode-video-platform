@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Props {
   props: Record<string, unknown>
@@ -8,8 +8,12 @@ interface Props {
 }
 
 export function BigTitle({ props, style, animStyle }: Props) {
-  const color = (style.color as string) || '#fff'
-  const accent = (style.accentColor as string) || '#6366f1'
+  const color = pickStyle(style, 'color') || '#fff'
+  const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
+  const fontSize = pickNum(style, 'fontSize', 'font-size') || 56
+  const letterSpacing = pickStyle(style, 'letterSpacing', 'letter-spacing')
+  const fontWeight = pickNum(style, 'fontWeight', 'font-weight') || 900
+  const textShadow = pickStyle(style, 'textShadow', 'text-shadow')
   const css = {
     ...toCss(style),
     ...animStyle,
@@ -36,12 +40,12 @@ export function BigTitle({ props, style, animStyle }: Props) {
       {/* 主标题 */}
       <div
         style={{
-          fontSize: style.fontSize || 56,
-          fontWeight: 900,
+          fontSize,
+          fontWeight,
           lineHeight: 1.15,
           color,
-          letterSpacing: '-0.02em',
-          textShadow: `0 2px 20px ${accent}40`,
+          letterSpacing: letterSpacing || '-0.02em',
+          textShadow: textShadow || `0 2px 20px ${accent}40`,
         }}
       >
         {str(props.text)}
@@ -50,7 +54,7 @@ export function BigTitle({ props, style, animStyle }: Props) {
       {props.subtitle ? (
         <div
           style={{
-            fontSize: (style.fontSize as number) ? (style.fontSize as number) * 0.38 : 22,
+            fontSize: fontSize * 0.38,
             fontWeight: 400,
             opacity: 0.8,
             marginTop: 16,

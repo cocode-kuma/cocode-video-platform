@@ -2,6 +2,7 @@
 
 export type AspectRatio = '16:9' | '9:16' | '1:1'
 
+/** AI 输出的样式对象：camelCase 属性名 + CSS 值（数字/字符串） */
 export type StyleObject = Record<string, string | number>
 
 export type ComponentType =
@@ -9,25 +10,41 @@ export type ComponentType =
   | 'BigTitle'
   | 'BulletList'
   | 'Quote'
+  | 'TextCard'
+  | 'IconHeader'
+  | 'NumberedList'
+  | 'Callout'
   // 数据类
   | 'StatNumber'
   | 'BarChart'
   | 'LineChart'
   | 'PieChart'
   | 'ProgressBar'
+  | 'ProgressRing'
   | 'ComparisonTable'
   // 展示类
   | 'IconCards'
   | 'ImageDisplay'
   | 'Timeline'
   | 'CarouselCards'
+  | 'FeatureGrid'
+  | 'TagCloud'
   // 布局类
   | 'TwoColumn'
   | 'FullBleedBg'
   | 'CardGrid'
   | 'Dashboard'
+  | 'Divider'
+  // 动画/装饰类
+  | 'AnimatedScene'
+  | 'ParticleField'
+  | 'TextReveal'
+  | 'WaveBackground'
 
-export type EnterAnimation = 'fadeIn' | 'slideUp' | 'slideLeft' | 'scaleIn' | 'none'
+export type EnterAnimation =
+  | 'fadeIn' | 'slideUp' | 'slideLeft' | 'slideRight'
+  | 'scaleIn' | 'zoomIn' | 'rotateIn' | 'blurIn' | 'flipIn'
+  | 'bounceIn' | 'typewriter' | 'none'
 
 export interface Layout {
   x: number

@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle } from '../utils'
 
 /**
  * AnimatedScene - 用 CSS 动画创造场景感
@@ -17,7 +17,7 @@ interface Props {
   animStyle: CSSProperties
 }
 
-const SPEEDS = { slow: '4s', normal: '2.5s', fast: '1.5s' }
+const SPEEDS: Record<string, string> = { slow: '4s', normal: '2.5s', fast: '1.5s' }
 
 export function AnimatedScene({ props, style, animStyle }: Props) {
   const emoji = str(props.emoji || '✨')
@@ -26,7 +26,7 @@ export function AnimatedScene({ props, style, animStyle }: Props) {
   const size = Number(props.size) || 80
   const speed = SPEEDS[str(props.speed) || 'normal'] || SPEEDS.normal
   const trail = props.trail === true
-  const color = (style.color as string) || '#fff'
+  const color = pickStyle(style, 'color') || '#fff'
   const css = { ...toCss(style), ...animStyle, overflow: 'hidden', position: 'relative' } as CSSProperties
 
   const items = Array.from({ length: count }, (_, i) => {

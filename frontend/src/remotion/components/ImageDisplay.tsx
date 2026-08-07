@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Props {
   props: Record<string, unknown>
@@ -16,10 +16,13 @@ export function ImageDisplay({ props, style, animStyle }: Props) {
   const caption = str(props.caption)
   const gradient = str(props.gradient, 'linear-gradient(135deg, #6366f1, #38bdf8)')
   const src = str(props.src)
+  const imageRadius = pickNum(style, 'imageBorderRadius', 'image-border-radius') || 18
+  const captionSize = pickNum(style, 'captionFontSize', 'caption-font-size') || 18
+  const captionBg = pickStyle(style, 'captionBackground', 'caption-background') || 'rgba(0,0,0,0.35)'
   const css = { ...toCss(style), ...animStyle } as CSSProperties
 
   return (
-    <div style={{ ...css, display: 'flex', flexDirection: 'column', borderRadius: 18, overflow: 'hidden' }}>
+    <div style={{ ...css, display: 'flex', flexDirection: 'column', borderRadius: imageRadius, overflow: 'hidden' }}>
       <div
         style={{
           flex: 1,
@@ -33,7 +36,7 @@ export function ImageDisplay({ props, style, animStyle }: Props) {
         {!src ? <div style={{ fontSize: 96, opacity: 0.9 }}>{emoji}</div> : null}
       </div>
       {caption ? (
-        <div style={{ padding: '14px 18px', background: 'rgba(0,0,0,0.35)', fontSize: 18, opacity: 0.9 }}>{caption}</div>
+        <div style={{ padding: '14px 18px', background: captionBg, fontSize: captionSize, opacity: 0.9 }}>{caption}</div>
       ) : null}
     </div>
   )

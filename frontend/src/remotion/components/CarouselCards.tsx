@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useCurrentFrame, useVideoConfig, interpolate } from 'remotion'
-import { str, toCss } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
 
 interface Card {
   title?: string
@@ -19,7 +19,12 @@ export function CarouselCards({ props, style, animStyle }: Props) {
   const cards = (Array.isArray(props.cards) ? props.cards : []) as Card[]
   const frame = useCurrentFrame()
   const { fps } = useVideoConfig()
-  const css = { ...toCss(style), ...animStyle, color: (style.color as string) || '#fff' } as CSSProperties
+  const color = pickStyle(style, 'color') || '#fff'
+  const cardBg = pickStyle(style, 'cardBackground', 'card-background') || 'rgba(255,255,255,0.08)'
+  const cardRadius = pickNum(style, 'cardBorderRadius', 'card-border-radius') || 20
+  const cardPadding = pickNum(style, 'cardPadding', 'card-padding') || 36
+  const cardBorder = pickStyle(style, 'cardBorder', 'card-border') || '1px solid rgba(255,255,255,0.12)'
+  const css = { ...toCss(style), ...animStyle, color } as CSSProperties
   if (cards.length === 0) return <div style={css} />
 
   const interval = Math.round(fps * 2.5)
@@ -36,10 +41,10 @@ export function CarouselCards({ props, style, animStyle }: Props) {
       <div
         key={idx}
         style={{
-          background: 'rgba(255,255,255,0.08)',
-          borderRadius: 20,
-          padding: 36,
-          border: '1px solid rgba(255,255,255,0.12)',
+          background: cardBg,
+          borderRadius: cardRadius,
+          padding: cardPadding,
+          border: cardBorder,
           opacity: slide,
           transform: `translateX(${(1 - slide) * 40}px)`,
         }}
