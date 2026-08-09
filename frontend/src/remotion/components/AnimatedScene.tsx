@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react'
 import { str, toCss, pickStyle } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 /**
  * AnimatedScene - 用 CSS 动画创造场景感
  * props:
- *   emoji: 主角 emoji（如 🐱）
+ *   icon: 主角 SVG 图标名称
  *   scene: 场景类型 float|bounce|orbit|pulse|wave
  *   count: 元素数量（默认 1）
  *   size: 元素大小（px，默认 80）
@@ -20,7 +21,7 @@ interface Props {
 const SPEEDS: Record<string, string> = { slow: '4s', normal: '2.5s', fast: '1.5s' }
 
 export function AnimatedScene({ props, style, animStyle }: Props) {
-  const emoji = str(props.emoji || '✨')
+  const icon = str(props.icon || props.emoji || 'sparkles')
   const scene = str(props.scene || 'float')
   const count = Math.min(Number(props.count) || 1, 8)
   const size = Number(props.size) || 80
@@ -92,13 +93,14 @@ export function AnimatedScene({ props, style, animStyle }: Props) {
             position: 'absolute',
             left: `${x}%`,
             top: `${y}%`,
-            fontSize: size,
+            width: size,
+            height: size,
             animation,
             filter: trail ? `drop-shadow(0 0 ${size / 4}px currentColor)` : 'none',
             zIndex: count - i,
           }}
         >
-          {emoji}
+          <VideoIcon name={icon} size={size} color={color} />
         </div>
       </div>
     )

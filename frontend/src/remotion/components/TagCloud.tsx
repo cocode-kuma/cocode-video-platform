@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss, pickStyle, pickNum } from '../utils'
+import { str, toCss, pickStyle } from '../utils'
 
 /**
  * TagCloud - 标签云/关键词集合

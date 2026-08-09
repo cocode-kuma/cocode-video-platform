@@ -10,12 +10,34 @@ import uuid
 from app.ai.client import AIError
 
 _VALID_TYPES = {
-    "BigTitle", "BulletList", "Quote", "StatNumber", "BarChart", "LineChart",
-    "PieChart", "ProgressBar", "ComparisonTable", "IconCards", "ImageDisplay",
-    "Timeline", "CarouselCards", "TwoColumn", "FullBleedBg", "CardGrid", "Dashboard",
+    "BigTitle", "BulletList", "Quote", "TextCard", "IconHeader", "NumberedList",
+    "Callout", "StatNumber", "BarChart", "LineChart", "PieChart", "ProgressBar",
+    "ProgressRing", "ComparisonTable", "IconCards", "ImageDisplay", "Timeline",
+    "CarouselCards", "FeatureGrid", "TagCloud", "TwoColumn", "FullBleedBg",
+    "CardGrid", "Dashboard", "Divider", "AnimatedScene", "ParticleField",
+    "TextReveal", "WaveBackground",
 }
-_VALID_ENTER = {"fadeIn", "slideUp", "slideLeft", "scaleIn", "none"}
+_VALID_ENTER = {
+    "fadeIn", "slideUp", "slideLeft", "slideRight", "scaleIn", "zoomIn",
+    "rotateIn", "blurIn", "flipIn", "bounceIn", "typewriter", "none",
+}
 _ASPECT = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080)}
+_ICON_ALIASES = {
+    "✨": "sparkles", "✦": "sparkles", "🧠": "brain", "📊": "chart",
+    "📈": "chart", "⚙️": "settings", "⚙": "settings", "🌍": "globe",
+    "🌐": "globe", "🏙️": "building", "🏙": "building", "🏦": "building",
+    "🏥": "heart", "❤️": "heart", "❤": "heart", "🏭": "factory",
+    "🚗": "car", "🎨": "palette", "📚": "book", "📖": "book",
+    "🔬": "search", "🔍": "search", "💡": "lightbulb", "💬": "message",
+    "✅": "check", "✓": "check", "⚠️": "alert", "⚠": "alert",
+    "📌": "pin", "🖼️": "image", "☕": "coffee", "🚀": "rocket",
+    "🛡️": "shield", "👥": "users", "⏰": "clock", "🗺️": "map",
+    "📍": "map", "📞": "phone", "📱": "phone", "📶": "wifi",
+    "🔋": "battery", "🌿": "leaf", "⭐": "star", "🎯": "target",
+}
+_EMOJI_RE = re.compile(
+    "[\U0001F1E6-\U0001F1FF\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]"
+)
 
 
 def _short_id() -> str:
@@ -26,6 +48,47 @@ def _norm_style(s) -> dict:
     if not isinstance(s, dict):
         return {}
     return {str(k): v for k, v in s.items() if v is not None}
+
+
+def _without_emoji(value: str) -> str:
+    """视频文字不使用 emoji；连续移除后顺手收紧多余空格。"""
+    return re.sub(r"\s{2,}", " ", _EMOJI_RE.sub("", value)).strip()
+
+
+def _norm_props(props) -> dict:
+    if not isinstance(props, dict):
+        return {}
+
+    def clean(value, key: str = ""):
+        if isinstance(value, dict):
+            return {str(k): clean(v, str(k)) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v, key) for v in value]
+        if isinstance(value, str):
+            if key in {"icon", "emoji"}:
+                return _ICON_ALIASES.get(value.strip(), value.strip() or "sparkles")
+            return _without_emoji(value)
+        return value
+
+    out = clean(props)
+    # 旧数据的 emoji 字段升级为统一 icon 字段，前端只渲染 SVG。
+    if "emoji" in out and "icon" not in out:
+        out["icon"] = out.pop("emoji")
+    else:
+        out.pop("emoji", None)
+    return out
+
+
+def _normalize_card_columns(etype: str, props: dict) -> dict:
+    collection_key = "items" if etype == "FeatureGrid" else "cards"
+    if etype not in {"CardGrid", "IconCards", "FeatureGrid"}:
+        return props
+    cards = props.get(collection_key)
+    if not isinstance(cards, list) or not cards:
+        return props
+    count = len(cards)
+    props["columns"] = 1 if count == 1 else 2 if count in {2, 4} else 3
+    return props
 
 
 def _norm_layout(layout) -> dict:
@@ -39,11 +102,17 @@ def _norm_layout(layout) -> dict:
             v = d
         return max(0.0, min(100.0, v))
 
+    # x/y/w/h 单独合法并不代表元素在画布内，例如 x=80,w=40 会越过右边界。
+    # 在数据入口统一收口，避免预览和导出时出现被裁切的“半个组件”。
+    x = min(_f("x", 0), 99.0)
+    y = min(_f("y", 0), 99.0)
+    w = min(max(1.0, _f("w", 100)), 100.0 - x)
+    h = min(max(1.0, _f("h", 100)), 100.0 - y)
     return {
-        "x": _f("x", 0),
-        "y": _f("y", 0),
-        "w": max(1.0, _f("w", 100)),
-        "h": max(1.0, _f("h", 100)),
+        "x": x,
+        "y": y,
+        "w": w,
+        "h": h,
     }
 
 
@@ -74,10 +143,11 @@ def _norm_element(el, page_id: str, idx: int) -> dict:
     etype = el.get("type")
     if etype not in _VALID_TYPES:
         etype = "BigTitle"
+    props = _normalize_card_columns(etype, _norm_props(el.get("props")))
     return {
         "id": eid,
         "type": etype,
-        "props": el.get("props") if isinstance(el.get("props"), dict) else {},
+        "props": props,
         "style": _norm_style(el.get("style")),
         "animation": _norm_animation(el.get("animation")),
         "layout": _norm_layout(el.get("layout")),
@@ -103,8 +173,8 @@ def _norm_page(page, idx: int) -> dict:
         "durationSec": dur,
         "background": _norm_style(page.get("background")) or {"background": "#0f172a"},
         "elements": elems,
-        "narration": str(page.get("narration", "")),
-        "subtitle": str(page.get("subtitle", "")),
+        "narration": _without_emoji(str(page.get("narration", ""))),
+        "subtitle": _without_emoji(str(page.get("subtitle", ""))),
     }
 
 

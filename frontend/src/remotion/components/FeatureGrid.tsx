@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { str, toCss, pickStyle } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 /**
  * FeatureGrid - 功能/特性网格（带图标 + 标题 + 描述）
@@ -20,15 +21,15 @@ interface FeatureItem {
 }
 
 export function FeatureGrid({ props, style, animStyle }: Props) {
-  const columns = Math.min(Math.max(Number(props.columns) || 3, 2), 4)
   const items = (props.items as FeatureItem[]) || []
+  const columns = items.length <= 1 ? 1 : items.length === 2 || items.length === 4 ? 2 : 3
   const color = pickStyle(style, 'color') || '#fff'
   const accent = str(props.accentColor || '#6366f1')
   const css = {
     ...toCss(style),
     ...animStyle,
     display: 'grid',
-    gridTemplateColumns: `repeat(${columns}, 1fr)`,
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
     gap: 16,
     padding: 16,
   } as CSSProperties
@@ -47,9 +48,7 @@ export function FeatureGrid({ props, style, animStyle }: Props) {
           background: 'rgba(255,255,255,0.05)',
           border: `1px solid ${accent}20`,
         }}>
-          {item.icon && (
-            <div style={{
-              fontSize: 36,
+          <div style={{
               width: 56,
               height: 56,
               display: 'flex',
@@ -57,8 +56,7 @@ export function FeatureGrid({ props, style, animStyle }: Props) {
               justifyContent: 'center',
               borderRadius: 14,
               background: `${accent}15`,
-            }}>{item.icon}</div>
-          )}
+            }}><VideoIcon name={item.icon} label={item.title} size={32} color={accent} /></div>
           {item.title && (
             <div style={{ fontSize: 18, fontWeight: 700, color }}>{item.title}</div>
           )}

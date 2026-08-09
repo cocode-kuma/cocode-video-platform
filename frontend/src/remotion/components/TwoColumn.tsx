@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { strArr, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 interface ColData {
   title?: string
@@ -32,8 +33,9 @@ function Column({ data, color, style }: { data: ColData; color: string; style: R
       {data.title ? <div style={{ fontSize: titleSize, fontWeight: 700, marginBottom: 20, color }}>{data.title}</div> : null}
       <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
         {items.map((item, i) => (
-          <li key={i} style={{ marginBottom: 12, fontSize, lineHeight: 1.4, opacity: 0.9 }}>
-            • {item}
+          <li key={i} style={{ marginBottom: 12, fontSize, lineHeight: 1.4, opacity: 0.9, display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+            <VideoIcon name="check" label={item} size={Math.max(15, fontSize * 0.75)} color={color} style={{ marginTop: fontSize * 0.18 }} />
+            <span>{item}</span>
           </li>
         ))}
       </ul>

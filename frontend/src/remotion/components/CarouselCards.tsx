@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useCurrentFrame, useVideoConfig, interpolate } from 'remotion'
 import { str, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 interface Card {
   title?: string
@@ -49,7 +50,7 @@ export function CarouselCards({ props, style, animStyle }: Props) {
           transform: `translateX(${(1 - slide) * 40}px)`,
         }}
       >
-        {card.icon ? <div style={{ fontSize: 56, marginBottom: 16 }}>{str(card.icon)}</div> : null}
+        <VideoIcon name={card.icon} label={card.title} size={54} color={pickStyle(style, 'accentColor', 'accent-color') || '#8b5cf6'} style={{ marginBottom: 18 }} />
         {card.title ? <div style={{ fontSize: 30, fontWeight: 700, marginBottom: 12 }}>{str(card.title)}</div> : null}
         {card.desc ? <div style={{ fontSize: 20, opacity: 0.8, lineHeight: 1.5 }}>{str(card.desc)}</div> : null}
       </div>

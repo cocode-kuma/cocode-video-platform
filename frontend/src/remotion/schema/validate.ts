@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { ProjectDocument } from './types'
+import { COMPONENT_TYPES, ENTER_ANIMATIONS, type ProjectDocument } from './types'
 
 const styleObject = z.record(z.union([z.string(), z.number()]))
 
@@ -8,39 +8,23 @@ const layoutSchema = z.object({
   y: z.number().min(0).max(100),
   w: z.number().min(1).max(100),
   h: z.number().min(1).max(100),
+}).refine(({ x, w }) => x + w <= 100, {
+  message: 'layout exceeds the right edge',
+  path: ['w'],
+}).refine(({ y, h }) => y + h <= 100, {
+  message: 'layout exceeds the bottom edge',
+  path: ['h'],
 })
 
 const animationSchema = z.object({
-  enter: z.enum(['fadeIn', 'slideUp', 'slideLeft', 'scaleIn', 'none']),
+  enter: z.enum(ENTER_ANIMATIONS),
   delayFrames: z.number().optional(),
   durationFrames: z.number().optional(),
 })
 
 const elementSchema = z.object({
   id: z.string().min(1),
-  type: z.enum([
-    // 文字类
-    'BigTitle',
-    'BulletList',
-    'Quote',
-    // 数据类
-    'StatNumber',
-    'BarChart',
-    'LineChart',
-    'PieChart',
-    'ProgressBar',
-    'ComparisonTable',
-    // 展示类
-    'IconCards',
-    'ImageDisplay',
-    'Timeline',
-    'CarouselCards',
-    // 布局类
-    'TwoColumn',
-    'FullBleedBg',
-    'CardGrid',
-    'Dashboard',
-  ]),
+  type: z.enum(COMPONENT_TYPES),
   props: z.record(z.unknown()),
   style: styleObject,
   animation: animationSchema.optional(),

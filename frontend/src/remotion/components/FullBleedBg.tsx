@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, toCss, pickStyle, pickNum } from '../utils'
+import { str, toCss, pickNum } from '../utils'
 
 interface Props {
   props: Record<string, unknown>

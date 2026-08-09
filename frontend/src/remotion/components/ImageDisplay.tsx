@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { str, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 interface Props {
   props: Record<string, unknown>
@@ -8,13 +9,13 @@ interface Props {
 }
 
 /**
- * 图片展示：支持外链图片 URL（用户自担风险：外链失效时降级为 emoji + 渐变占位）。
+ * 图片展示：支持外链图片 URL（用户自担风险：外链失效时降级为 SVG 图标 + 渐变占位）。
  * src: 外链图片 URL（http/https 开头）
  * gradient: 无 src 时的渐变背景
- * emoji: 无 src 时的装饰 emoji
+ * icon: 无 src 时的 SVG 图标名称；emoji 仅用于兼容旧数据并映射到 SVG
  */
 export function ImageDisplay({ props, style, animStyle }: Props) {
-  const emoji = str(props.emoji, '🖼️')
+  const icon = str(props.icon || props.emoji, 'image')
   const caption = str(props.caption)
   const gradient = str(props.gradient, 'linear-gradient(135deg, #6366f1, #38bdf8)')
   const src = str(props.src)
@@ -35,7 +36,7 @@ export function ImageDisplay({ props, style, animStyle }: Props) {
           justifyContent: 'center',
         }}
       >
-        {!src ? <div style={{ fontSize: 96, opacity: 0.9 }}>{emoji}</div> : null}
+        {!src ? <VideoIcon name={icon} label={caption} size={96} color={pickStyle(style, 'iconColor', 'icon-color') || '#ffffff'} style={{ opacity: 0.9 }} /> : null}
       </div>
       {caption ? (
         <div style={{ padding: '14px 18px', background: captionBg, fontSize: captionSize, opacity: 0.9 }}>{caption}</div>

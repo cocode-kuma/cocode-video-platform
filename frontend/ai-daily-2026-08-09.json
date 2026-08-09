@@ -1,0 +1,327 @@
+{
+  "document": {
+    "version": 1,
+    "meta": {
+      "title": "AI 日报｜2026.08.09",
+      "topic": "近期全球人工智能产品、模型与产业动态",
+      "aspect": "16:9",
+      "fps": 30,
+      "width": 1280,
+      "height": 720,
+      "themeId": "ai-daily-editorial"
+    },
+    "pages": [
+      {
+        "id": "p1",
+        "index": 1,
+        "durationSec": 4.5,
+        "background": { "background": "radial-gradient(circle at 50% 28%, rgba(99,102,241,0.24), transparent 34%), radial-gradient(circle at 72% 66%, rgba(6,182,212,0.14), transparent 32%), linear-gradient(145deg, #050816 0%, #0b1530 55%, #102b3c 100%)" },
+        "elements": [
+          {
+            "id": "p1-e1",
+            "type": "BigTitle",
+            "props": { "text": "AI 日报", "subtitle": "2026.08.09｜模型、产品与产业信号" },
+            "style": { "fontSize": 78, "color": "#ffffff", "accentColor": "#818cf8", "letterSpacing": "0.02em" },
+            "animation": { "enter": "zoomIn", "delayFrames": 0, "durationFrames": 24 },
+            "layout": { "x": 12, "y": 9, "w": 76, "h": 40 }
+          },
+          {
+            "id": "p1-e2",
+            "type": "IconCards",
+            "props": {
+              "cards": [
+                { "icon": "brain", "title": "前沿模型", "desc": "GPT‑5.6、Claude Sonnet 5、Gemini 3.6 Flash" },
+                { "icon": "rocket", "title": "产品落地", "desc": "健康、科研与多模态内容生产加速" },
+                { "icon": "chart", "title": "产业数据", "desc": "15M 真实交互揭示 AI 采用结构" }
+              ]
+            },
+            "style": { "color": "#f8fafc", "accentColor": "#818cf8", "cardBackground": "rgba(255,255,255,0.065)", "cardBorder": "1px solid rgba(148,163,184,0.16)", "cardBorderRadius": 18, "cardPadding": 20 },
+            "animation": { "enter": "slideUp", "delayFrames": 9, "durationFrames": 24 },
+            "layout": { "x": 7, "y": 52, "w": 86, "h": 26 }
+          }
+        ],
+        "narration": "欢迎收看今天的 AI 日报。我们将用不到一分钟，快速梳理模型升级、产品落地和产业采用三条主线。",
+        "subtitle": "今天关注：前沿模型、垂直产品与产业采用"
+      },
+      {
+        "id": "p2",
+        "index": 2,
+        "durationSec": 5.5,
+        "background": { "background": "radial-gradient(circle at 15% 15%, rgba(99,102,241,0.18), transparent 30%), linear-gradient(135deg, #060a18, #101b35)" },
+        "elements": [
+          {
+            "id": "p2-e1",
+            "type": "IconHeader",
+            "props": { "icon": "brain", "title": "头条｜OpenAI GPT‑5.6 全面上线", "subtitle": "Sol、Terra、Luna 三档模型，覆盖旗舰、均衡与低成本场景" },
+            "style": { "fontSize": 37, "color": "#ffffff", "accentColor": "#818cf8" },
+            "animation": { "enter": "slideRight", "delayFrames": 0 },
+            "layout": { "x": 6, "y": 4, "w": 88, "h": 16 }
+          },
+          {
+            "id": "p2-e2",
+            "type": "Dashboard",
+            "props": {
+              "title": "官方披露的关键指标",
+              "metrics": [
+                { "label": "Coding Agent Index", "value": "80", "unit": "分", "trend": "Sol max reasoning" },
+                { "label": "BrowseComp", "value": "92.2", "unit": "%", "trend": "代理式浏览任务" },
+                { "label": "OSWorld 2.0", "value": "62.6", "unit": "%", "trend": "计算机操作能力" },
+                { "label": "Sol API 输出价格", "value": "$30", "unit": "/1M", "trend": "输入 $5 / 1M tokens" }
+              ]
+            },
+            "style": { "color": "#f8fafc", "accentColor": "#818cf8", "cardBackground": "rgba(129,140,248,0.075)", "cardBorderRadius": 18, "cardPadding": 20, "titleFontSize": 25, "valueFontSize": 40 },
+            "animation": { "enter": "fadeIn", "delayFrames": 7, "durationFrames": 22 },
+            "layout": { "x": 7, "y": 23, "w": 86, "h": 54 }
+          }
+        ],
+        "narration": "GPT 五点六已经在 ChatGPT、Codex 和 API 上线。Sol 主打最高能力，Terra 平衡成本，Luna 强调速度与价格，并加入多智能体并行能力。",
+        "subtitle": "GPT‑5.6 用三档模型覆盖能力、成本与速度"
+      },
+      {
+        "id": "p3",
+        "index": 3,
+        "durationSec": 5.5,
+        "background": { "background": "linear-gradient(145deg, #07111f 0%, #10283a 58%, #113d43 100%)" },
+        "elements": [
+          {
+            "id": "p3-e1",
+            "type": "IconHeader",
+            "props": { "icon": "settings", "title": "Claude Sonnet 5：代理能力下放", "subtitle": "接近更高阶模型的规划、工具调用与编码能力" },
+            "style": { "fontSize": 37, "color": "#ffffff", "accentColor": "#2dd4bf" },
+            "animation": { "enter": "slideRight", "delayFrames": 0 },
+            "layout": { "x": 6, "y": 4, "w": 88, "h": 16 }
+          },
+          {
+            "id": "p3-e2",
+            "type": "TwoColumn",
+            "props": {
+              "left": {
+                "title": "能力更新",
+                "items": ["可自主制定计划并使用浏览器、终端等工具", "重点提升推理、编码、知识工作与长流程执行", "定位接近 Opus 4.8，但采用 Sonnet 级成本"]
+              },
+              "right": {
+                "title": "价格与可用性",
+                "items": ["8 月 31 日前：输入 $2、输出 $10 / 1M tokens", "之后标准价：输入 $3、输出 $15 / 1M tokens", "已覆盖 Claude、Claude Code 与主要云平台"]
+              }
+            },
+            "style": { "color": "#f8fafc", "leftColor": "#2dd4bf", "rightColor": "#38bdf8", "cardBackground": "rgba(255,255,255,0.065)", "cardBorderRadius": 20, "cardPadding": 26, "fontSize": 19, "titleFontSize": 27, "gap": 22 },
+            "animation": { "enter": "scaleIn", "delayFrames": 7, "durationFrames": 24 },
+            "layout": { "x": 7, "y": 24, "w": 86, "h": 52 }
+          }
+        ],
+        "narration": "Claude Sonnet 五把更强的代理能力带到更低成本档位。它能规划、调用浏览器与终端，并执行长流程编码任务，限时价格也明显降低。",
+        "subtitle": "Sonnet 5 的重点，是更低成本的自主代理能力"
+      },
+      {
+        "id": "p4",
+        "index": 4,
+        "durationSec": 5.5,
+        "background": { "background": "radial-gradient(circle at 80% 20%, rgba(14,165,233,0.16), transparent 30%), linear-gradient(135deg, #06101f, #0b263d)" },
+        "elements": [
+          {
+            "id": "p4-e1",
+            "type": "BigTitle",
+            "props": { "text": "Google：速度与本地推理双线推进", "subtitle": "Gemini 3.6 Flash 面向生产，DiffusionGemma 探索并行文本生成" },
+            "style": { "fontSize": 43, "color": "#ffffff", "accentColor": "#38bdf8" },
+            "animation": { "enter": "slideUp", "delayFrames": 0 },
+            "layout": { "x": 8, "y": 2, "w": 84, "h": 23 }
+          },
+          {
+            "id": "p4-e2",
+            "type": "TwoColumn",
+            "props": {
+              "left": {
+                "title": "Gemini 3.6 Flash",
+                "items": ["输入上下文 1M tokens，最大输出 64K", "支持文本、图像、视频、音频与 PDF", "支持函数调用、搜索和计算机操作", "官方定位：高效率编码、知识工作与多模态"]
+              },
+              "right": {
+                "title": "DiffusionGemma",
+                "items": ["26B MoE，总激活参数约 3.8B", "专用 GPU 文本生成最高提升约 4 倍", "量化后目标显存低于 18GB", "适合低并发、本地交互与代码补全实验"]
+              }
+            },
+            "style": { "color": "#f8fafc", "leftColor": "#38bdf8", "rightColor": "#a78bfa", "cardBackground": "rgba(255,255,255,0.06)", "cardBorderRadius": 20, "cardPadding": 23, "fontSize": 18, "titleFontSize": 27, "gap": 22 },
+            "animation": { "enter": "fadeIn", "delayFrames": 7, "durationFrames": 22 },
+            "layout": { "x": 7, "y": 28, "w": 86, "h": 49 }
+          }
+        ],
+        "narration": "Google 一边用 Gemini 三点六 Flash 提升生产级效率，一边用 DiffusionGemma 探索并行生成。后者最高快四倍，但官方也明确提示质量与部署场景存在取舍。",
+        "subtitle": "生产级 Flash 与实验性扩散文本模型同步推进"
+      },
+      {
+        "id": "p5",
+        "index": 5,
+        "durationSec": 5.5,
+        "background": { "background": "radial-gradient(circle at 18% 20%, rgba(236,72,153,0.13), transparent 32%), linear-gradient(145deg, #0a0b1b, #1a1732 55%, #102839)" },
+        "elements": [
+          {
+            "id": "p5-e1",
+            "type": "IconHeader",
+            "props": { "icon": "palette", "title": "Meta Muse：从生成模型走向创作代理", "subtitle": "Muse Spark 1.1、Muse Image 与 Muse Video 形成多模态组合" },
+            "style": { "fontSize": 35, "color": "#ffffff", "accentColor": "#f472b6" },
+            "animation": { "enter": "slideRight", "delayFrames": 0 },
+            "layout": { "x": 6, "y": 4, "w": 88, "h": 16 }
+          },
+          {
+            "id": "p5-e2",
+            "type": "CardGrid",
+            "props": {
+              "cards": [
+                { "icon": "brain", "title": "Muse Spark 1.1", "desc": "1M 上下文，强化工具、计算机操作、编码与并行子代理编排。" },
+                { "icon": "image", "title": "Muse Image", "desc": "可搜索、写代码、自我修正，并支持多参考图组合与精确编辑。" },
+                { "icon": "palette", "title": "Muse Video", "desc": "预览阶段提供原生音频，强调提示遵循、画质与时间一致性。" },
+                { "icon": "shield", "title": "Content Seal", "desc": "隐形来源标记可承受裁剪、压缩、缩放和截图，视频版本正在规划。" }
+              ]
+            },
+            "style": { "color": "#f8fafc", "accentColor": "#f472b6", "cardBackground": "rgba(255,255,255,0.065)", "cardBorder": "1px solid rgba(244,114,182,0.16)", "cardBorderRadius": 18, "cardPadding": 19 },
+            "animation": { "enter": "fadeIn", "delayFrames": 7, "durationFrames": 22 },
+            "layout": { "x": 7, "y": 23, "w": 86, "h": 55 }
+          }
+        ],
+        "narration": "Meta 的重点不只是生成图片和视频，而是让模型主动搜索、调用代码并自我修正。Muse Spark 一点一还开放了模型 API 公开预览。",
+        "subtitle": "多模态生成正在升级为会使用工具的创作代理"
+      },
+      {
+        "id": "p6",
+        "index": 6,
+        "durationSec": 5.5,
+        "background": { "background": "linear-gradient(140deg, #06141d 0%, #0f2c32 55%, #123c3b 100%)" },
+        "elements": [
+          {
+            "id": "p6-e1",
+            "type": "BigTitle",
+            "props": { "text": "垂直产品：健康与科研成为主战场", "subtitle": "更深的数据连接，也意味着更高的隐私与可验证性要求" },
+            "style": { "fontSize": 43, "color": "#ffffff", "accentColor": "#34d399" },
+            "animation": { "enter": "slideUp", "delayFrames": 0 },
+            "layout": { "x": 8, "y": 2, "w": 84, "h": 23 }
+          },
+          {
+            "id": "p6-e2",
+            "type": "TwoColumn",
+            "props": {
+              "left": {
+                "title": "Health in ChatGPT",
+                "items": ["美国 18 岁以上用户开始上线", "可连接 Apple Health 与受支持医疗记录", "每周健康问题用户超过 3 亿", "相关数据不用于基础模型训练或广告"]
+              },
+              "right": {
+                "title": "Claude Science",
+                "items": ["整合 60+ 科研技能与连接器", "支持文献、Jupyter、R、SSH 与 HPC", "输出附代码、环境与完整审计历史", "Reviewer Agent 检查引用、计算与图表一致性"]
+              }
+            },
+            "style": { "color": "#f8fafc", "leftColor": "#34d399", "rightColor": "#38bdf8", "cardBackground": "rgba(255,255,255,0.065)", "cardBorderRadius": 20, "cardPadding": 22, "fontSize": 18, "titleFontSize": 27, "gap": 22 },
+            "animation": { "enter": "scaleIn", "delayFrames": 7, "durationFrames": 24 },
+            "layout": { "x": 7, "y": 28, "w": 86, "h": 49 }
+          }
+        ],
+        "narration": "健康和科研正在成为 AI 深度落地的主战场。ChatGPT 开始连接个人健康数据，Claude Science 则把六十多种科研工具、审计记录和算力调度放进一个工作台。",
+        "subtitle": "AI 从通用对话深入健康数据与科研工作流"
+      },
+      {
+        "id": "p7",
+        "index": 7,
+        "durationSec": 5.5,
+        "background": { "background": "radial-gradient(circle at 82% 18%, rgba(245,158,11,0.14), transparent 30%), linear-gradient(135deg, #0b101b, #172437 58%, #1c3441)" },
+        "elements": [
+          {
+            "id": "p7-e1",
+            "type": "IconHeader",
+            "props": { "icon": "chart", "title": "Google ATLAS：AI 已广泛进入工作，但仍以辅助为主", "subtitle": "基于 1500 万条聚合去标识交互的采用研究" },
+            "style": { "fontSize": 33, "color": "#ffffff", "accentColor": "#fbbf24" },
+            "animation": { "enter": "slideRight", "delayFrames": 0 },
+            "layout": { "x": 6, "y": 4, "w": 88, "h": 16 }
+          },
+          {
+            "id": "p7-e2",
+            "type": "Dashboard",
+            "props": {
+              "metrics": [
+                { "label": "覆盖国家和地区", "value": "150+", "unit": "个", "trend": "约占全球人口 99%" },
+                { "label": "覆盖语言", "value": "140", "unit": "种", "trend": "英语仅约占对话三分之一" },
+                { "label": "涉及职业", "value": "800", "unit": "类", "trend": "覆盖 68% 的职业类型" },
+                { "label": "典型工作中的 AI 任务占比", "value": "21", "unit": "%", "trend": "广泛但仍较浅层" }
+              ]
+            },
+            "style": { "color": "#f8fafc", "accentColor": "#fbbf24", "cardBackground": "rgba(251,191,36,0.065)", "cardBorderRadius": 18, "cardPadding": 18, "valueFontSize": 39 },
+            "animation": { "enter": "fadeIn", "delayFrames": 7, "durationFrames": 22 },
+            "layout": { "x": 7, "y": 23, "w": 86, "h": 54 }
+          }
+        ],
+        "narration": "Google ATLAS 研究显示，AI 已覆盖大量行业和职业，但典型岗位只在约五分之一的任务中使用 AI，而且多数场景仍是协作和辅助，而不是完全自动化。",
+        "subtitle": "AI 采用广泛但浅层，协作仍明显多于自动化"
+      },
+      {
+        "id": "p8",
+        "index": 8,
+        "durationSec": 5,
+        "background": { "background": "linear-gradient(145deg, #060a17 0%, #141b32 52%, #172d3e 100%)" },
+        "elements": [
+          {
+            "id": "p8-e1",
+            "type": "BigTitle",
+            "props": { "text": "今日三条判断", "subtitle": "从发布信息中提取对产品、开发者和企业更有用的信号" },
+            "style": { "fontSize": 54, "color": "#ffffff", "accentColor": "#818cf8" },
+            "animation": { "enter": "zoomIn", "delayFrames": 0 },
+            "layout": { "x": 10, "y": 5, "w": 80, "h": 27 }
+          },
+          {
+            "id": "p8-e2",
+            "type": "IconCards",
+            "props": {
+              "cards": [
+                { "icon": "settings", "title": "竞争单位变了", "desc": "比拼从单次回答转向代理编排、工具调用、计算机操作与长流程交付。" },
+                { "icon": "battery", "title": "效率成为核心指标", "desc": "模型发布越来越强调每美元效果、输出 token、延迟与本地硬件占用。" },
+                { "icon": "shield", "title": "垂直场景要求可验证", "desc": "健康、科研和企业数据需要隔离、审计、来源追踪与人工复核。" }
+              ]
+            },
+            "style": { "color": "#f8fafc", "accentColor": "#818cf8", "cardBackground": "rgba(255,255,255,0.065)", "cardBorder": "1px solid rgba(129,140,248,0.18)", "cardBorderRadius": 20, "cardPadding": 24 },
+            "animation": { "enter": "slideUp", "delayFrames": 8, "durationFrames": 24 },
+            "layout": { "x": 7, "y": 37, "w": 86, "h": 40 }
+          }
+        ],
+        "narration": "今天最值得关注的三条信号是，竞争单位从模型变成代理系统，效率成为硬指标，而健康科研等垂直场景正在把可验证性推到产品中心。",
+        "subtitle": "代理系统、运行效率和可验证性成为三条主线"
+      },
+      {
+        "id": "p9",
+        "index": 9,
+        "durationSec": 4.5,
+        "background": { "background": "radial-gradient(circle at 50% 25%, rgba(56,189,248,0.14), transparent 34%), linear-gradient(145deg, #050816, #0d1c30 60%, #113445)" },
+        "elements": [
+          {
+            "id": "p9-e1",
+            "type": "IconHeader",
+            "props": { "icon": "check", "title": "信息来源与核对时间", "subtitle": "全部采用公司官方发布；性能数据为各公司官方披露，并非独立复测" },
+            "style": { "fontSize": 34, "color": "#ffffff", "accentColor": "#38bdf8" },
+            "animation": { "enter": "slideRight", "delayFrames": 0 },
+            "layout": { "x": 7, "y": 5, "w": 86, "h": 16 }
+          },
+          {
+            "id": "p9-e2",
+            "type": "CardGrid",
+            "props": {
+              "cards": [
+                { "icon": "brain", "title": "OpenAI", "desc": "GPT‑5.6（07‑09 / 07‑29）；Health in ChatGPT（07‑23）" },
+                { "icon": "settings", "title": "Anthropic", "desc": "Claude Sonnet 5；Claude Science（06‑30）" },
+                { "icon": "globe", "title": "Google", "desc": "Gemini 3.6 Flash；ATLAS（07‑23）；DiffusionGemma（06‑10）" },
+                { "icon": "palette", "title": "Meta AI", "desc": "Muse Image / Video（07‑07）；Muse Spark 1.1（07‑09）" }
+              ]
+            },
+            "style": { "color": "#f8fafc", "accentColor": "#38bdf8", "cardBackground": "rgba(255,255,255,0.06)", "cardBorderRadius": 18, "cardPadding": 19 },
+            "animation": { "enter": "fadeIn", "delayFrames": 7, "durationFrames": 22 },
+            "layout": { "x": 7, "y": 24, "w": 86, "h": 51 }
+          }
+        ],
+        "narration": "以上信息核对至二零二六年八月九日，均来自 OpenAI、Anthropic、Google 和 Meta 官方页面。感谢观看，我们下期再见。",
+        "subtitle": "核对时间：2026 年 8 月 9 日"
+      }
+    ]
+  },
+  "subtitleStyle": {
+    "enabled": true,
+    "font": "Microsoft YaHei, sans-serif",
+    "color": "#ffffff",
+    "size": 24,
+    "position": "bottom",
+    "background": "rgba(2,8,20,0.78)"
+  },
+  "watermark": false
+}

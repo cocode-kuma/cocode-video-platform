@@ -8,6 +8,12 @@ interface Props {
 }
 
 export function BigTitle({ props, style, animStyle }: Props) {
+  const text = str(props.text).trim()
+  const subtitle = str(props.subtitle).trim()
+
+  // 旧版本会把不认识的装饰组件降级为空 BigTitle。空标题不应只留下装饰线。
+  if (!text && !subtitle) return <></>
+
   const color = pickStyle(style, 'color') || '#fff'
   const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
   const fontSize = pickNum(style, 'fontSize', 'font-size') || 56
@@ -48,10 +54,10 @@ export function BigTitle({ props, style, animStyle }: Props) {
           textShadow: textShadow || `0 2px 20px ${accent}40`,
         }}
       >
-        {str(props.text)}
+        {text}
       </div>
       {/* 副标题 */}
-      {props.subtitle ? (
+      {subtitle ? (
         <div
           style={{
             fontSize: fontSize * 0.38,
@@ -63,7 +69,7 @@ export function BigTitle({ props, style, animStyle }: Props) {
             lineHeight: 1.5,
           }}
         >
-          {str(props.subtitle)}
+          {subtitle}
         </div>
       ) : null}
       {/* 底部装饰线 */}

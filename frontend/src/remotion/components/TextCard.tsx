@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react'
 import { str, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 /**
  * TextCard - 文字卡片（标题 + 正文 + 图标）
  * props:
- *   icon: 图标 emoji
+ *   icon: SVG 图标名称
  *   title: 卡片标题
  *   body: 正文内容
  *   borderColor: 左侧边框颜色
@@ -42,7 +43,7 @@ export function TextCard({ props, style, animStyle }: Props) {
     <div style={css}>
       {(icon || title) && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          {icon && <span style={{ fontSize: 28 }}>{icon}</span>}
+          {icon && <VideoIcon name={icon} label={title} size={28} color={borderColor} />}
           {title && (
             <div style={{ fontSize: titleSize, fontWeight: 700, color }}>
               {title}

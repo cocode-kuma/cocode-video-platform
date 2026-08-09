@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { str, num, toCss, pickStyle, pickNum } from '../utils'
+import { str, num, toCss, pickStyle } from '../utils'
 
 /**
  * ProgressRing - 环形进度动画

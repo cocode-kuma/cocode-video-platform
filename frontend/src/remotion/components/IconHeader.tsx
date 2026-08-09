@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react'
 import { str, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 /**
  * IconHeader - 图标 + 标题 章节头
  * props:
- *   icon: 图标 emoji
+ *   icon: SVG 图标名称
  *   title: 标题文字
  *   subtitle: 副标题
  *   accentColor: 强调色（图标和装饰线）
@@ -16,7 +17,7 @@ interface Props {
 }
 
 export function IconHeader({ props, style, animStyle }: Props) {
-  const icon = str(props.icon || '📌')
+  const icon = str(props.icon || 'pin')
   const title = str(props.title || '')
   const subtitle = str(props.subtitle || '')
   const accentColor = pickStyle(style, 'accentColor', 'accent-color') || str(props.accentColor || '#6366f1')
@@ -36,10 +37,7 @@ export function IconHeader({ props, style, animStyle }: Props) {
   return (
     <div style={css}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <span style={{
-          fontSize: iconSize,
-          filter: `drop-shadow(0 0 8px ${accentColor}60)`,
-        }}>{icon}</span>
+        <VideoIcon name={icon} label={title} size={iconSize} color={accentColor} style={{ filter: `drop-shadow(0 0 8px ${accentColor}60)` }} />
         <span style={{
           fontSize: titleSize,
           fontWeight: 800,

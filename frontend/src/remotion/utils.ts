@@ -74,3 +74,20 @@ export function strArr(v: unknown): string[] {
 export function num(v: unknown, fallback = 0): number {
   return typeof v === 'number' ? v : fallback
 }
+
+const EMOJI_RE = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u{FE0F}|\u{200D}/gu
+
+/** 旧项目可见文字去除 emoji；icon/emoji 字段保留给 SvgIcon 做兼容映射。 */
+export function sanitizeVisualProps(props: Record<string, unknown>): Record<string, unknown> {
+  const clean = (value: unknown, key = ''): unknown => {
+    if (Array.isArray(value)) return value.map((item) => clean(item, key))
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, clean(v, k)]))
+    }
+    if (typeof value === 'string' && key !== 'icon' && key !== 'emoji') {
+      return value.replace(EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim()
+    }
+    return value
+  }
+  return clean(props) as Record<string, unknown>
+}

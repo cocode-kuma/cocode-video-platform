@@ -5,46 +5,28 @@ export type AspectRatio = '16:9' | '9:16' | '1:1'
 /** AI 输出的样式对象：camelCase 属性名 + CSS 值（数字/字符串） */
 export type StyleObject = Record<string, string | number>
 
-export type ComponentType =
+export const COMPONENT_TYPES = [
   // 文字类
-  | 'BigTitle'
-  | 'BulletList'
-  | 'Quote'
-  | 'TextCard'
-  | 'IconHeader'
-  | 'NumberedList'
-  | 'Callout'
+  'BigTitle', 'BulletList', 'Quote', 'TextCard', 'IconHeader', 'NumberedList', 'Callout',
   // 数据类
-  | 'StatNumber'
-  | 'BarChart'
-  | 'LineChart'
-  | 'PieChart'
-  | 'ProgressBar'
-  | 'ProgressRing'
-  | 'ComparisonTable'
+  'StatNumber', 'BarChart', 'LineChart', 'PieChart', 'ProgressBar', 'ProgressRing', 'ComparisonTable',
   // 展示类
-  | 'IconCards'
-  | 'ImageDisplay'
-  | 'Timeline'
-  | 'CarouselCards'
-  | 'FeatureGrid'
-  | 'TagCloud'
+  'IconCards', 'ImageDisplay', 'Timeline', 'CarouselCards', 'FeatureGrid', 'TagCloud',
   // 布局类
-  | 'TwoColumn'
-  | 'FullBleedBg'
-  | 'CardGrid'
-  | 'Dashboard'
-  | 'Divider'
+  'TwoColumn', 'FullBleedBg', 'CardGrid', 'Dashboard', 'Divider',
   // 动画/装饰类
-  | 'AnimatedScene'
-  | 'ParticleField'
-  | 'TextReveal'
-  | 'WaveBackground'
+  'AnimatedScene', 'ParticleField', 'TextReveal', 'WaveBackground',
+] as const
 
-export type EnterAnimation =
-  | 'fadeIn' | 'slideUp' | 'slideLeft' | 'slideRight'
-  | 'scaleIn' | 'zoomIn' | 'rotateIn' | 'blurIn' | 'flipIn'
-  | 'bounceIn' | 'typewriter' | 'none'
+export type ComponentType = (typeof COMPONENT_TYPES)[number]
+
+export const ENTER_ANIMATIONS = [
+  'fadeIn', 'slideUp', 'slideLeft', 'slideRight',
+  'scaleIn', 'zoomIn', 'rotateIn', 'blurIn', 'flipIn',
+  'bounceIn', 'typewriter', 'none',
+] as const
+
+export type EnterAnimation = (typeof ENTER_ANIMATIONS)[number]
 
 export interface Layout {
   x: number

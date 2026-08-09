@@ -1,7 +1,7 @@
 import { AbsoluteFill } from 'remotion'
 import type { Element, Page } from './schema/types'
 import { useEnterAnimation } from './animations'
-import { layoutStyle, toCss } from './utils'
+import { layoutStyle, sanitizeVisualProps, toCss } from './utils'
 import { renderElement } from './components'
 
 /** 单个元素的容器：负责定位 + 入场动画 + 预览点选，内部组件只管渲染。 */
@@ -31,7 +31,7 @@ function ElementView({
       data-element-id={element.id}
       onClick={editMode && onSelect ? () => onSelect(pageId, element.id) : undefined}
     >
-      {renderElement(element.type, { props: element.props, style: element.style, animStyle })}
+      {renderElement(element.type, { props: sanitizeVisualProps(element.props), style: element.style, animStyle })}
     </div>
   )
 }

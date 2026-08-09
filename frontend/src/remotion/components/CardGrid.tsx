@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
-import { num, str, toCss, pickStyle, pickNum } from '../utils'
+import { str, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 interface Card {
   title?: string
@@ -15,7 +16,7 @@ interface Props {
 
 export function CardGrid({ props, style, animStyle }: Props) {
   const cards = (Array.isArray(props.cards) ? props.cards : []) as Card[]
-  const cols = Math.max(2, Math.min(4, num(props.columns, 3)))
+  const cols = cards.length <= 1 ? 1 : cards.length === 2 || cards.length === 4 ? 2 : 3
   const accent = pickStyle(style, 'accentColor', 'accent-color') || '#6366f1'
   const color = pickStyle(style, 'color') || '#fff'
   const cardBg = pickStyle(style, 'cardBackground', 'card-background') || 'rgba(255,255,255,0.07)'
@@ -32,7 +33,7 @@ export function CardGrid({ props, style, animStyle }: Props) {
         style={{
           flex: 1,
           display: 'grid',
-          gridTemplateColumns: `repeat(${cols}, 1fr)`,
+          gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
           gap: 18,
         }}
       >
@@ -48,9 +49,11 @@ export function CardGrid({ props, style, animStyle }: Props) {
               justifyContent: 'center',
               border: cardBorder,
               borderTop: `3px solid ${accent}`,
+              minWidth: 0,
+              ...(cards.length === 1 ? { width: '72%', justifySelf: 'center' } : {}),
             }}
           >
-            {c.icon ? <div style={{ fontSize: 34, marginBottom: 10 }}>{str(c.icon)}</div> : null}
+            <VideoIcon name={c.icon} label={c.title} size={34} color={accent} style={{ marginBottom: 12 }} />
             {c.title ? <div style={{ fontSize: 20, fontWeight: 600, marginBottom: 6 }}>{str(c.title)}</div> : null}
             {c.desc ? <div style={{ fontSize: 15, opacity: 0.72, lineHeight: 1.4 }}>{str(c.desc)}</div> : null}
           </div>

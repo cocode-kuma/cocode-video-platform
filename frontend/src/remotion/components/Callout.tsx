@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react'
 import { str, toCss, pickStyle, pickNum } from '../utils'
+import { VideoIcon } from './SvgIcon'
 
 /**
  * Callout - 高亮提示框
  * props:
- *   icon: 图标 emoji
+ *   icon: SVG 图标名称
  *   text: 提示文字
  *   variant: 风格 info|warning|success|tip（影响颜色）
  */
@@ -15,10 +16,10 @@ interface Props {
 }
 
 const VARIANTS: Record<string, { bg: string; border: string; icon: string }> = {
-  info: { bg: '#6366f115', border: '#6366f1', icon: '💡' },
-  warning: { bg: '#f59e0b15', border: '#f59e0b', icon: '⚠️' },
-  success: { bg: '#10b98115', border: '#10b981', icon: '✅' },
-  tip: { bg: '#06b6d415', border: '#06b6d4', icon: '💬' },
+  info: { bg: '#6366f115', border: '#6366f1', icon: 'lightbulb' },
+  warning: { bg: '#f59e0b15', border: '#f59e0b', icon: 'alert' },
+  success: { bg: '#10b98115', border: '#10b981', icon: 'check' },
+  tip: { bg: '#06b6d415', border: '#06b6d4', icon: 'message' },
 }
 
 export function Callout({ props, style, animStyle }: Props) {
@@ -40,7 +41,7 @@ export function Callout({ props, style, animStyle }: Props) {
 
   return (
     <div style={css}>
-      <span style={{ fontSize: 24, flexShrink: 0 }}>{icon}</span>
+      <VideoIcon name={icon} label={text} size={24} color={variant.border} />
       <div style={{
         fontSize: pickNum(style, 'fontSize', 'font-size') || 18,
         color,
