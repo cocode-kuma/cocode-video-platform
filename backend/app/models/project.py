@@ -5,7 +5,7 @@ V1.0：主数据为 `document`（ProjectDocument JSON），取代旧的 script+h
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, String, Text
+from sqlalchemy import DateTime, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
@@ -45,6 +45,8 @@ class Project(Base):
     user_id: Mapped[str] = mapped_column(String(64), default="", index=True)
     plan: Mapped[str] = mapped_column(String(16), default="free")  # free | pro
     quota_used: Mapped[int] = mapped_column(default=0)
+    # V1.5：文档乐观锁版本；每次 Agent 文档变更递增
+    revision: Mapped[int] = mapped_column(Integer, default=0)
 
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(

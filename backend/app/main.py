@@ -2,10 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import article, auth, export, generate, health, payment, projects, tts
+from app.api.routes import agent, article, auth, export, generate, health, payment, projects, tts
 from app.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS, MEDIA_DIR
 from app.core.database import Base, engine, ensure_columns
-from app.models import Project, ProjectVersion, User  # noqa: F401  确保模型注册
+from app.models import AgentEvent, AgentRun, AgentToolCall, Project, ProjectVersion, User  # noqa: F401  确保模型注册
 
 app = FastAPI(title=APP_NAME, version=APP_VERSION)
 
@@ -29,6 +29,7 @@ app.include_router(export.router, prefix="/api", tags=["export"])
 app.include_router(article.router, prefix="/api", tags=["article"])
 app.include_router(auth.router, prefix="/api", tags=["auth"])
 app.include_router(payment.router, prefix="/api", tags=["payment"])
+app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
 
 
 @app.on_event("startup")
@@ -44,5 +45,12 @@ def init_db():
             "user_id": "VARCHAR(64) DEFAULT ''",
             "plan": "VARCHAR(16) DEFAULT 'free'",
             "quota_used": "INTEGER DEFAULT 0",
+            "revision": "INTEGER DEFAULT 0",
         },
     )
+    # 服务重启后继续尚未等待用户、也未结束的 Agent 运行。
+    from app.ai import agent_loop
+    from app.services import agent_service
+
+    for run_id in agent_service.list_recoverable():
+        agent_loop.start(run_id)

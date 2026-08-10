@@ -41,7 +41,8 @@ async function main() {
     entryPoint: entry,
     // Remotion 4 的 bundle 默认用内置 webpack，能处理 tsx/ts。
     onProgress: (p) => {
-      if (p > 0) log({ stage: 'bundle', message: `打包中 ${Math.round(p * 100)}%`, progress: 0.05 + p * 0.1 })
+      const percent = Math.max(0, Math.min(100, p))
+      if (percent > 0) log({ stage: 'bundle', message: `打包中 ${Math.round(percent)}%`, progress: 0.05 + (percent / 100) * 0.1 })
     },
   })
 

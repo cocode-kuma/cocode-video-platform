@@ -13,12 +13,14 @@ import copy
 import io
 import json
 import subprocess
+import threading
 import zipfile
 from pathlib import Path
 
 from app.core.config import MEDIA_DIR
 from app.core.media_util import wav_duration
 from app.services import project_service
+from app.services.asset_service import materialize_external_images
 
 # 工程根 / 前端目录（用于定位 render.mjs 与 Remotion 入口）
 _REPO = Path(__file__).resolve().parents[3]
@@ -29,6 +31,8 @@ _REMOTION_ENTRY = _FRONTEND / "src" / "remotion" / "index.tsx"
 _EXPORT_FPS = 30
 _PRO_DIMS = {"16:9": (1920, 1080), "9:16": (1080, 1920), "1:1": (1920, 1920)}
 _FREE_DIMS = {"16:9": (1280, 720), "9:16": (720, 1280), "1:1": (1080, 1080)}
+_EXPORT_LOCKS: dict[str, threading.Lock] = {}
+_EXPORT_LOCKS_GUARD = threading.Lock()
 
 
 def _export_dims(aspect: str, plan: str) -> tuple[int, int]:
@@ -56,7 +60,24 @@ def _atempo_chain(speed: float) -> str:
     return ",".join(f"atempo={p}" for p in parts)
 
 
+def _export_lock(project_id: str) -> threading.Lock:
+    with _EXPORT_LOCKS_GUARD:
+        return _EXPORT_LOCKS.setdefault(project_id, threading.Lock())
+
+
 def render_mp4(project_id: str):
+    """同一项目串行导出；等待中的重复请求会复用首个请求的缓存产物。"""
+    lock = _export_lock(project_id)
+    if not lock.acquire(blocking=False):
+        yield {"type": "progress", "stage": "queued", "message": "已有导出任务，等待复用结果…", "percent": 2}
+        lock.acquire()
+    try:
+        yield from _render_mp4_unlocked(project_id)
+    finally:
+        lock.release()
+
+
+def _render_mp4_unlocked(project_id: str):
     """生成器：yield 进度事件 dict，最终产出 mp4 url。"""
     proj = project_service.get(project_id)
     if not proj:
@@ -76,6 +97,19 @@ def render_mp4(project_id: str):
 
     media_dir = MEDIA_DIR / project_id
     media_dir.mkdir(parents=True, exist_ok=True)
+    signature = json.dumps({
+        "revision": data.get("revision", 0), "voice": data.get("voice"), "speed": speed,
+        "subtitle": sub_style, "plan": plan, "aspect": aspect,
+    }, ensure_ascii=False, sort_keys=True)
+    manifest_path = media_dir / "export-manifest.json"
+    cached_out = media_dir / "export.mp4"
+    if cached_out.exists() and manifest_path.exists():
+        try:
+            if json.loads(manifest_path.read_text(encoding="utf-8")).get("signature") == signature:
+                yield {"type": "done", "message": "已复用最新导出", "percent": 100, "url": f"/api/media/{project_id}/export.mp4", "filename": f"{data.get('title') or '视频'}.mp4"}
+                return
+        except (OSError, json.JSONDecodeError):
+            pass
 
     # 1. 计算每页时长（优先 TTS 音频时长；变速时同步缩短以保持音画同步）
     audio_files: list[str] = []
@@ -92,7 +126,7 @@ def render_mp4(project_id: str):
         durations.append(eff)
 
     # 2. 构造 inputProps：覆写分辨率/帧率/每页时长
-    doc = copy.deepcopy(document)
+    doc = materialize_external_images(document, project_id)
     w, h = _export_dims(aspect, plan)
     doc.setdefault("meta", {})
     doc["meta"]["width"] = w
@@ -197,6 +231,8 @@ def render_mp4(project_id: str):
         tail = (e.stderr or b"").decode("utf-8", "ignore")[-400:] if e.stderr else str(e)
         yield {"type": "error", "message": f"ffmpeg 合成失败：{tail}"}
         return
+
+    manifest_path.write_text(json.dumps({"signature": signature}, ensure_ascii=False), encoding="utf-8")
 
     yield {
         "type": "done",

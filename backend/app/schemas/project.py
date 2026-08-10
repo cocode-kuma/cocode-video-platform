@@ -74,6 +74,7 @@ class ProjectOut(BaseModel):
     user_id: str
     plan: str
     quota_used: int
+    revision: int
     created_at: datetime
     updated_at: datetime
 

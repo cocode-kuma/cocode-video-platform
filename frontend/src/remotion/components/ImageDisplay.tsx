@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { Img } from 'remotion'
 import { str, toCss, pickStyle, pickNum } from '../utils'
 import { VideoIcon } from './SvgIcon'
 
@@ -19,6 +20,9 @@ export function ImageDisplay({ props, style, animStyle }: Props) {
   const caption = str(props.caption)
   const gradient = str(props.gradient, 'linear-gradient(135deg, #6366f1, #38bdf8)')
   const src = str(props.src)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+  const showImage = !!src && !failed
   const imageRadius = pickNum(style, 'imageBorderRadius', 'image-border-radius') || 18
   const captionSize = pickNum(style, 'captionFontSize', 'caption-font-size') || 18
   const captionBg = pickStyle(style, 'captionBackground', 'caption-background') || 'rgba(0,0,0,0.35)'
@@ -30,13 +34,14 @@ export function ImageDisplay({ props, style, animStyle }: Props) {
         style={{
           flex: 1,
           position: 'relative',
-          background: src ? `url(${src}) center/cover` : gradient,
+          background: gradient,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        {!src ? <VideoIcon name={icon} label={caption} size={96} color={pickStyle(style, 'iconColor', 'icon-color') || '#ffffff'} style={{ opacity: 0.9 }} /> : null}
+        {showImage ? <Img src={src} onError={() => setFailed(true)} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
+        {!showImage ? <VideoIcon name={icon} label={caption} size={96} color={pickStyle(style, 'iconColor', 'icon-color') || '#ffffff'} style={{ opacity: 0.9 }} /> : null}
       </div>
       {caption ? (
         <div style={{ padding: '14px 18px', background: captionBg, fontSize: captionSize, opacity: 0.9 }}>{caption}</div>

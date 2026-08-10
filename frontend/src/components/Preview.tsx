@@ -71,7 +71,11 @@ export default function Preview({
         }}
       >
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 44, marginBottom: 10 }}>🎥</div>
+          <div style={{ width: 44, height: 44, margin: '0 auto 12px', display: 'grid', placeItems: 'center', border: '1px solid var(--border)', borderRadius: 12, color: 'var(--text-dim)' }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" />
+            </svg>
+          </div>
           <div>预览区 · 生成的视频将在此实时渲染</div>
         </div>
       </div>
@@ -104,7 +108,7 @@ export default function Preview({
             border: `1px solid ${editMode ? 'transparent' : 'var(--border)'}`,
           }}
         >
-          {editMode ? '✏️ 点选修改中…（点元素）' : '✏️ 点选修改'}
+          {editMode ? '点选修改中…（点元素）' : '点选修改'}
         </button>
       </div>
 
@@ -162,7 +166,7 @@ export default function Preview({
             }}
           >
             <div className="spread" style={{ marginBottom: 8 }}>
-              <strong style={{ fontSize: 13 }}>✏️ 修改选中元素</strong>
+              <strong style={{ fontSize: 13 }}>修改选中元素</strong>
               <button className="btn btn-sm" onClick={() => { setSelected(null); onCancelEdit() }} style={{ color: 'var(--text-dim)' }}>
                 ✕
               </button>

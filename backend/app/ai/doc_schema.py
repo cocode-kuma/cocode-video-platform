@@ -67,6 +67,9 @@ def _norm_props(props) -> dict:
         if isinstance(value, str):
             if key in {"icon", "emoji"}:
                 return _ICON_ALIASES.get(value.strip(), value.strip() or "sparkles")
+            if key == "src":
+                source = value.strip()
+                return source if re.match(r"^https?://", source, re.IGNORECASE) else ""
             return _without_emoji(value)
         return value
 

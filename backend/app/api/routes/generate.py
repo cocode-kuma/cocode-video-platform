@@ -79,6 +79,8 @@ def gen_doc(req: DocRequest, user: User = Depends(current_user)):
         )
 
     proj = project_service.get(req.project_id) if req.project_id else None
+    if proj and not project_service.is_owned_by(proj, user.id):
+        raise HTTPException(status_code=403, detail="无权修改该项目")
     if proj:
         pid = proj.id
     else:
@@ -108,7 +110,7 @@ def gen_doc(req: DocRequest, user: User = Depends(current_user)):
 
 
 @router.post("/doc-edit")
-def gen_doc_edit(req: DocEditRequest):
+def gen_doc_edit(req: DocEditRequest, user: User = Depends(current_user)):
     """V1.0：增量修改文档（点选元素 / 选中页 / 自然语言 ops）。"""
 
     pid = req.project_id
@@ -118,6 +120,8 @@ def gen_doc_edit(req: DocEditRequest):
             iter([_sse({"type": "error", "message": "项目无文档，请先生成视频"})]),
             media_type="text/event-stream", headers=_STREAM_HEADERS,
         )
+    if not project_service.is_owned_by(proj, user.id):
+        raise HTTPException(status_code=403, detail="无权修改该项目")
 
     document = project_service.to_dict(proj).get("document") or {}
     project_service.set_status(pid, "generating_edit")
@@ -133,7 +137,7 @@ def gen_doc_edit(req: DocEditRequest):
                 buf.append(delta)
                 _put(q, ("delta", delta))
             new_doc = doc_edit.apply(
-                "".join(buf), page_id=req.page_id, element_id=req.element_id,
+                document, "".join(buf), page_id=req.page_id, element_id=req.element_id,
             )
             from app.ai.doc_schema import validate_document
             new_doc = validate_document(new_doc)
@@ -149,8 +153,13 @@ def gen_doc_edit(req: DocEditRequest):
 
 
 @router.post("/projects/{project_id}/page-action")
-def page_action(project_id: str, body: dict):
+def page_action(project_id: str, body: dict, user: User = Depends(current_user)):
     """直接操作页面结构（删页/调序/复制），即时返回，不走 AI。"""
+    current = project_service.get(project_id)
+    if not current:
+        raise HTTPException(status_code=404, detail="项目不存在")
+    if not project_service.is_owned_by(current, user.id):
+        raise HTTPException(status_code=403, detail="无权修改该项目")
     action = body.get("action")
     index = int(body.get("index", 0))
     target = body.get("target")

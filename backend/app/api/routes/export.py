@@ -2,10 +2,13 @@
 
 import json
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response, StreamingResponse
 
 from app.services import export_service
+from app.api.routes.auth import current_user
+from app.models.user import User
+from app.services import project_service
 
 router = APIRouter()
 
@@ -17,8 +20,11 @@ _SSE_HEADERS = {
 
 
 @router.get("/export/source/{project_id}")
-def export_source(project_id: str):
+def export_source(project_id: str, user: User = Depends(current_user)):
     """下载可独立渲染的 Remotion 源码工程（zip，含当前视频数据）。"""
+    proj = project_service.get(project_id)
+    if not project_service.is_owned_by(proj, user.id):
+        raise HTTPException(status_code=403 if proj else 404, detail="无权访问该项目" if proj else "项目不存在")
     data = export_service.download_source(project_id)
     if not data:
         raise HTTPException(status_code=404, detail="项目不存在或无文档")
@@ -30,7 +36,10 @@ def export_source(project_id: str):
 
 
 @router.post("/export/mp4/{project_id}")
-def export_mp4(project_id: str):
+def export_mp4(project_id: str, user: User = Depends(current_user)):
+    proj = project_service.get(project_id)
+    if not project_service.is_owned_by(proj, user.id):
+        raise HTTPException(status_code=403 if proj else 404, detail="无权访问该项目" if proj else "项目不存在")
     def event_stream():
         try:
             for ev in export_service.render_mp4(project_id):

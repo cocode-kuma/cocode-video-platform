@@ -7,7 +7,7 @@ TTS 端点：走 /chat/completions，文本放在 assistant 消息，返回 base
 import base64
 import json
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -109,6 +109,84 @@ def llm_chat_json(
         messages, use_pro=use_pro, max_tokens=max_tokens, temperature=temperature
     )
     return _extract_json(raw)
+
+
+def llm_chat_tools(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    *,
+    use_pro: bool = False,
+    max_tokens: int = 4096,
+    temperature: float = 0.3,
+    on_text_delta: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """流式调用 function tools，实时转发正文并组装工具参数。"""
+    payload = {
+        "model": _model(use_pro),
+        "messages": messages,
+        "tools": tools,
+        "tool_choice": "auto",
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+    }
+    content_parts: list[str] = []
+    streamed_calls: dict[int, dict[str, str]] = {}
+    try:
+        with httpx.Client(timeout=LLM_TIMEOUT) as client:
+            with client.stream(
+                "POST", f"{LLM_BASE_URL}/chat/completions", json=payload,
+                headers={"Authorization": f"Bearer {LLM_API_KEY}"},
+            ) as resp:
+                if resp.status_code != 200:
+                    body = resp.read().decode("utf-8", "ignore")
+                    raise AIError(f"LLM 返回 {resp.status_code}：{body[:300]}")
+                for line in resp.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data)
+                    except json.JSONDecodeError:
+                        continue
+                    choices = chunk.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    content = delta.get("content")
+                    if isinstance(content, str) and content:
+                        content_parts.append(content)
+                        if on_text_delta:
+                            on_text_delta(content)
+                    for position, part in enumerate(delta.get("tool_calls") or []):
+                        index = int(part.get("index", position))
+                        current = streamed_calls.setdefault(index, {"id": "", "name": "", "arguments": ""})
+                        if part.get("id"):
+                            current["id"] = str(part["id"])
+                        function = part.get("function") or {}
+                        if function.get("name"):
+                            current["name"] += str(function["name"])
+                        if function.get("arguments"):
+                            current["arguments"] += str(function["arguments"])
+    except httpx.HTTPError as e:
+        raise AIError(f"LLM 网络错误：{e}") from e
+
+    calls: list[dict[str, Any]] = []
+    for index in sorted(streamed_calls):
+        call = streamed_calls[index]
+        raw_args = call["arguments"] or "{}"
+        try:
+            args = json.loads(raw_args)
+        except json.JSONDecodeError:
+            args = {}
+        calls.append({
+            "id": call["id"] or f"call_{len(calls) + 1}",
+            "name": call["name"],
+            "arguments": args if isinstance(args, dict) else {},
+        })
+    return {"content": "".join(content_parts), "tool_calls": calls}
 
 
 def _extract_json(text: str) -> Any:

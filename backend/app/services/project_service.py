@@ -80,6 +80,7 @@ def update(project_id: str, **fields) -> Project | None:
         proj = db.get(Project, project_id)
         if not proj:
             return None
+        document_changed = "document" in fields and fields.get("document") is not None
         for k, v in fields.items():
             if v is None:
                 continue
@@ -92,6 +93,8 @@ def update(project_id: str, **fields) -> Project | None:
             if k == "messages" and not isinstance(v, str):
                 v = json.dumps(v, ensure_ascii=False)
             setattr(proj, k, v)
+        if document_changed:
+            proj.revision = int(proj.revision or 0) + 1
         proj.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(proj)
@@ -101,11 +104,19 @@ def update(project_id: str, **fields) -> Project | None:
 
 
 def delete(project_id: str) -> bool:
+    from app.models.agent import AgentEvent, AgentRun, AgentToolCall
+
     db = SessionLocal()
     try:
         proj = db.get(Project, project_id)
         if not proj:
             return False
+        run_ids = [item[0] for item in db.query(AgentRun.id).filter(AgentRun.project_id == project_id).all()]
+        if run_ids:
+            db.query(AgentEvent).filter(AgentEvent.run_id.in_(run_ids)).delete(synchronize_session=False)
+            db.query(AgentToolCall).filter(AgentToolCall.run_id.in_(run_ids)).delete(synchronize_session=False)
+            db.query(AgentRun).filter(AgentRun.id.in_(run_ids)).delete(synchronize_session=False)
+        db.query(ProjectVersion).filter(ProjectVersion.project_id == project_id).delete(synchronize_session=False)
         db.delete(proj)
         db.commit()
         return True
@@ -136,6 +147,7 @@ def duplicate(project_id: str, user_id: str = "") -> Project | None:
             messages="[]",
             user_id=user_id or src.user_id,
             plan=src.plan,
+            revision=src.revision,
         )
         db.add(clone)
         db.commit()
@@ -172,6 +184,7 @@ def to_dict(proj: Project) -> dict:
         "user_id": proj.user_id or "",
         "plan": proj.plan or "free",
         "quota_used": proj.quota_used or 0,
+        "revision": proj.revision or 0,
         "created_at": proj.created_at,
         "updated_at": proj.updated_at,
     }
@@ -189,6 +202,50 @@ def save_html(project_id: str, html: str) -> Project | None:
 def save_document(project_id: str, document: dict) -> Project | None:
     title = (document.get("meta") or {}).get("title") or "未命名视频"
     return update(project_id, document=document, title=title)
+
+
+def save_agent_document(
+    project_id: str,
+    document: dict,
+    *,
+    expected_revision: int | None = None,
+    label: str = "Agent 修改",
+) -> Project:
+    """校验 revision 后原子保存文档并创建版本快照。"""
+    from app.ai.doc_schema import validate_document
+
+    checked = validate_document(copy.deepcopy(document))
+    db = SessionLocal()
+    try:
+        proj = db.get(Project, project_id)
+        if not proj:
+            raise ValueError("项目不存在")
+        current = int(proj.revision or 0)
+        if expected_revision is not None and current != expected_revision:
+            raise ValueError(f"项目已更新（当前 revision={current}），请刷新后重试")
+        proj.document = json.dumps(checked, ensure_ascii=False)
+        proj.title = (checked.get("meta") or {}).get("title") or proj.title
+        proj.revision = current + 1
+        proj.updated_at = datetime.utcnow()
+        version = ProjectVersion(
+            id=str(uuid.uuid4()),
+            project_id=project_id,
+            document=proj.document,
+            messages=proj.messages or "[]",
+            label=label[:100],
+        )
+        db.add(version)
+        db.commit()
+        db.refresh(proj)
+        db.expunge(proj)
+        return proj
+    finally:
+        db.close()
+
+
+def is_owned_by(project: Project | None, user_id: str) -> bool:
+    """兼容旧的无 owner 项目；新项目必须属于当前用户。"""
+    return bool(project and (not project.user_id or project.user_id == user_id))
 
 
 def set_status(project_id: str, status: str) -> Project | None:
