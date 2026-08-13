@@ -132,7 +132,7 @@ def _run(run_id: str) -> None:
             model_result = {key: value for key, value in result.items() if key != "document"}
             if "document" in result:
                 model_result["document_updated"] = True
-                model_result["page_count"] = len((result.get("document") or {}).get("pages") or [])
+                model_result["scene_count"] = len((result.get("document") or {}).get("scenes") or [])
             messages.append({"role": "tool", "tool_call_id": call_id, "name": name, "content": json.dumps(model_result, ensure_ascii=False)})
             context["messages"] = messages
             context.pop("waiting_call_id", None)
@@ -141,7 +141,7 @@ def _run(run_id: str) -> None:
                 agent_service.update_run(run_id, project_id=run.project_id)
             agent_service.update_run(run_id, context=context)
             agent_service.append_event(run_id, "tool_succeeded", {"tool_call": agent_service.tool_dict(call)})
-            if result.get("document") or name == "previewVideo":
+            if result.get("document") or name == "previewHyperFrames":
                 agent_service.append_event(run_id, "project_updated", result)
         except Exception as exc:  # noqa: BLE001
             message = str(exc)
@@ -171,13 +171,13 @@ def submit_response(run_id: str, call_id: str, action: str, value: Any) -> None:
             raise ValueError("回答不能为空")
         response = {"answer": answer}
         status = "succeeded"
-    elif call.name == "generateOutline":
+    elif call.name in {"generateStoryPlan", "generateOutline"}:
         if action not in {"confirm", "revise"}:
             raise ValueError("大纲只能确认或修改")
         confirmed_outline = value if action == "confirm" and isinstance(value, dict) else result
         if action == "confirm":
-            context["outline"] = confirmed_outline
-        response = {"decision": action, "outline": confirmed_outline, "revision_request": value if action == "revise" else ""}
+            context["story" if call.name == "generateStoryPlan" else "outline"] = confirmed_outline
+        response = {"decision": action, "story": confirmed_outline, "revision_request": value if action == "revise" else ""}
         status = "succeeded"
     elif call.name == "suggestImprovement":
         if action not in {"accept", "ignore"}:

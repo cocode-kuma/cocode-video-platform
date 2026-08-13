@@ -1,17 +1,18 @@
-// 全局类型定义（V1.0：以 ProjectDocument 为主数据）
+// DirectorDocument V2 是主数据；下面的 V1 类型只用于旧项目读取与显式迁移。
 
 export type {
   ProjectDocument,
   Page as DocPage,
   Element as DocElement,
-  SubtitleConfig,
   SubtitlePosition,
   AspectRatio,
   ComponentType,
   EnterAnimation,
 } from '../remotion/schema/types'
+export type { DirectorDocument, Scene, Shot, StoryBeat, VisualTarget, RenderTask, QualityIssue, TransitionType, MotionPreset, HyperFramesEffectCatalog } from '../director/types'
 
-import type { ProjectDocument, SubtitleConfig } from '../remotion/schema/types'
+import type { DirectorDocument, SubtitleStyle } from '../director/types'
+export type SubtitleConfig = SubtitleStyle
 
 export interface Voice {
   id: string
@@ -30,7 +31,9 @@ export interface Project {
   title: string
   topic: string
   theme: string
-  document: ProjectDocument | null
+  document: DirectorDocument | null
+  schema_version?: 2 | null
+  migration?: DirectorDocument['migration']
   voice: string
   speed: number
   has_tts: boolean
@@ -48,7 +51,7 @@ export interface Project {
 export type SSEEvent =
   | { type: 'started'; project_id: string }
   | { type: 'delta'; content: string }
-  | { type: 'done'; project_id?: string; document?: ProjectDocument; url?: string; filename?: string; percent?: number; message?: string }
+  | { type: 'done'; project_id?: string; document?: DirectorDocument; url?: string; filename?: string; percent?: number; message?: string }
   | { type: 'progress'; stage: string; message: string; percent: number; url?: string; filename?: string }
   | { type: 'error'; message: string }
   | { type: 'ok' }
@@ -66,8 +69,8 @@ export interface ChatMessage {
 export type AgentRunStatus = 'queued' | 'running' | 'waiting' | 'succeeded' | 'failed' | 'cancelled'
 export type AgentToolStatus = 'running' | 'waiting' | 'succeeded' | 'failed' | 'rejected'
 export type AgentToolName =
-  | 'askUser' | 'generateOutline' | 'generateDocument' | 'editPage' | 'editElement'
-  | 'addPage' | 'removePage' | 'reorderPages' | 'previewVideo' | 'exportVideo' | 'suggestImprovement'
+  | 'askUser' | 'generateStoryPlan' | 'generateDirectorDocument' | 'editScene' | 'editShot'
+  | 'compileHyperFrames' | 'previewHyperFrames' | 'qualityCheck' | 'renderVideo' | 'cancelRender' | 'migrateV1Project' | 'listHyperFramesEffects'
 
 export interface AgentToolCall {
   id: string

@@ -1,0 +1,62 @@
+{
+  "version":2,
+  "meta":{"title":"从页面到镜头","topic":"AI 导演如何引导视线","aspect":"16:9","fps":30,"width":1920,"height":1080,"durationSec":18,"language":"zh-CN"},
+  "visualIdentity":{"name":"Warm Signal Cinema","stylePrompt":"温暖精确的编辑电影感，以陶土橙引导注意力。","colors":{"background":"#11100E","surface":"#262019","foreground":"#F5EFE5","muted":"#C9BBA8","accent":"#E8753D"},"typography":{"display":"Bricolage Grotesque","body":"IBM Plex Serif","data":"IBM Plex Mono"},"compositionRules":["空间层次连续","字幕安全区","每镜唯一焦点"],"motionLanguage":["先建立空间再推近","运动后停顿","目标运动时摄像机跟随"],"avoid":["禁止翻页感","禁止随机坐标","禁止无限循环"]},
+  "story":[
+    {"id":"beat-1","order":1,"kind":"hook","summary":"否定翻页式视频","emotion":"好奇","emphasisWords":["翻页"],"sceneIds":["scene-hook"]},
+    {"id":"beat-2","order":2,"kind":"climax","summary":"跟随目标并揭示关键数据","emotion":"确信","emphasisWords":["73%"],"sceneIds":["scene-proof"]},
+    {"id":"beat-3","order":3,"kind":"resolution","summary":"拉远展示导演链路","emotion":"清晰","emphasisWords":["导演"],"sceneIds":["scene-resolution"]}
+  ],
+  "scenes":[
+    {
+      "id":"scene-hook","order":1,"title":"不是翻页","purpose":"制造认知反差","visualObjective":"从空间全景横向探索，再推近唯一结论","startSec":0,"durationSec":6,
+      "targets":[
+        {"id":"hook-title","type":"headline","component":"BigTitle","role":"primary","content":{"text":"视频，不是翻页"},"layoutHint":"hero","weight":1,"emphasis":"contrast"},
+        {"id":"hook-context","type":"body","component":"TextCard","role":"secondary","content":{"text":"观众需要被镜头引导","body":"空间关系应该始终存在"},"layoutHint":"right","weight":0.55,"emphasis":"none"}
+      ],
+      "narration":[{"id":"hook-n","text":"如果观众只是等下一页出现，那还不是真正的视频。","startSec":0.2,"endSec":5.6,"emphasisWords":["下一页","真正的视频"]}],
+      "captions":[{"id":"hook-c","text":"如果观众只是在等下一页，那还不是真正的视频。","startSec":0.25,"endSec":5.65,"emphasisWords":["下一页"],"position":"bottom"}],
+      "shots":[
+        {"id":"hook-wide","order":1,"type":"establishing","startSec":0,"durationSec":1.6,"framing":"wide","primaryFocusId":"hook-context","focusReason":"先交代标题和辅助卡片的空间关系","audienceIntent":"理解完整场景而不是等待下一页","semanticTrigger":"旁白说到观众等待时","importance":"context","targetMotion":"static","camera":{"kind":"static","intensity":0,"moveDurationSec":0.2,"easing":"sine.inOut"},"emphasis":"contrast","pace":"measured","holdSec":1.2,"narrationCueIds":["hook-n"],"transitionToNext":"continuous_move"},
+        {"id":"hook-pan","order":2,"type":"pan","startSec":1.6,"durationSec":1.7,"framing":"medium","primaryFocusId":"hook-context","focusReason":"辅助卡解释镜头引导的必要性","audienceIntent":"沿空间方向探索解释信息","semanticTrigger":"旁白出现下一页时","importance":"supporting","targetMotion":"static","camera":{"kind":"pan","intensity":0.3,"moveDurationSec":0.8,"easing":"sine.inOut"},"emphasis":"contrast","pace":"measured","holdSec":0.8,"narrationCueIds":["hook-n"],"transitionToNext":"continuous_move"},
+        {"id":"hook-push","order":3,"type":"push_in","startSec":3.3,"durationSec":2.7,"framing":"close","primaryFocusId":"hook-title","focusReason":"否定翻页是开场必须记住的核心结论","audienceIntent":"只看见并记住视频不是翻页","semanticTrigger":"旁白说到真正的视频时","importance":"key","targetMotion":"static","camera":{"kind":"push","intensity":0.42,"moveDurationSec":0.9,"easing":"power3.inOut"},"emphasis":"dim_background","pace":"measured","holdSec":1.7,"narrationCueIds":["hook-n"],"transitionToNext":"continuous_move"}
+      ],
+      "transitionOut":{"type":"push","durationSec":0.5,"direction":"left","easing":"power3.inOut"},
+      "hyperframes":{"html":"<section class=\"hook-space\"><article id=\"hook-title\" data-visual-target=\"hook-title\" data-component=\"BigTitle\"><span>视频，</span><strong>不是翻页</strong></article><aside id=\"hook-context\" data-visual-target=\"hook-context\" data-component=\"TextCard\"><b>观众需要被镜头引导</b><p>空间关系应该始终存在</p></aside></section>","css":".hook-space{height:100%;display:grid;grid-template-columns:1.3fr .7fr;align-items:center;gap:8vw}.hook-space article{font:900 128px/1.02 'HF Display';letter-spacing:-.06em}.hook-space article span,.hook-space article strong{display:block}.hook-space article strong{color:#E8753D}.hook-space aside{padding:36px;border:1px solid #6f5b44;border-radius:28px;background:#262019}.hook-space aside b{font-size:40px}.hook-space aside p{font-size:28px;color:#C9BBA8}","gsap":"tl.from('.hook-space article',{opacity:0,y:48,duration:.7,ease:'power3.out'},.15);tl.from('.hook-space aside',{opacity:0,x:60,duration:.65,ease:'power3.out'},.35);"}
+    },
+    {
+      "id":"scene-proof","order":2,"title":"聚焦产生记忆","purpose":"用运动和数字证明价值","visualObjective":"跟随移动信号到关键数字并停留","startSec":5.5,"durationSec":7,
+      "targets":[
+        {"id":"proof-stat","type":"stat","component":"StatNumber","role":"primary","content":{"value":"73%","label":"关键观点记忆提升"},"layoutHint":"data","weight":1,"emphasis":"scale"},
+        {"id":"proof-chart","type":"chart","component":"BarChart","role":"secondary","content":{"text":"观看后的记忆","values":[22,38,51,73]},"layoutHint":"left","weight":0.65,"emphasis":"contrast"},
+        {"id":"proof-note","type":"body","component":"TextCard","role":"context","content":{"text":"运动 → 停顿 → 理解"},"layoutHint":"bottom","weight":0.35,"emphasis":"none"}
+      ],
+      "narration":[{"id":"proof-n","text":"镜头跟随信息移动，再停在七十三这个关键数字上，重点才真正被记住。","startSec":0.2,"endSec":6.6,"emphasisWords":["跟随","七十三","记住"]}],
+      "captions":[{"id":"proof-c","text":"跟随信息，再停在关键数字上。","startSec":0.25,"endSec":6.55,"emphasisWords":["关键数字"],"position":"bottom"}],
+      "shots":[
+        {"id":"proof-follow","order":1,"type":"follow","startSec":0,"durationSec":2.2,"framing":"medium","primaryFocusId":"proof-note","focusReason":"运动信号把逻辑关系从图表带向结论","audienceIntent":"跟随移动目标理解信息流向","semanticTrigger":"旁白说到镜头跟随时","importance":"supporting","targetMotion":"lateral_explore","camera":{"kind":"track","intensity":0.38,"moveDurationSec":1.2,"easing":"power2.inOut"},"emphasis":"contrast","pace":"energetic","holdSec":0.9,"narrationCueIds":["proof-n"],"transitionToNext":"continuous_move"},
+        {"id":"proof-reveal","order":2,"type":"data_reveal","startSec":2.2,"durationSec":3.2,"framing":"extreme_close","primaryFocusId":"proof-stat","focusReason":"73% 是证明镜头引导有效的核心证据","audienceIntent":"清晰读取并记住关键数字","semanticTrigger":"旁白说到七十三时","importance":"climax","targetMotion":"approach","camera":{"kind":"push","intensity":0.48,"moveDurationSec":0.9,"easing":"power3.inOut"},"emphasis":"dim_background","pace":"measured","holdSec":2.1,"narrationCueIds":["proof-n"],"transitionToNext":"focus_shift"},
+        {"id":"proof-hold","order":3,"type":"focus_hold","startSec":5.4,"durationSec":1.6,"framing":"close","primaryFocusId":"proof-stat","focusReason":"数字出现后需要完整阅读停顿","audienceIntent":"将 73% 写入短期记忆","semanticTrigger":"旁白说到记住时","importance":"key","targetMotion":"static","camera":{"kind":"static","intensity":0.15,"moveDurationSec":0.2,"easing":"sine.inOut"},"emphasis":"contrast","pace":"restrained","holdSec":1.4,"narrationCueIds":["proof-n"],"transitionToNext":"continuous_move"}
+      ],
+      "transitionOut":{"type":"blur_crossfade","durationSec":0.6,"direction":"left","easing":"sine.inOut"},
+      "hyperframes":{"html":"<section class=\"proof-space\"><div id=\"proof-chart\" data-visual-target=\"proof-chart\"><b>观看后的记忆</b><div class=\"bars\"><i></i><i></i><i></i><i></i></div></div><div id=\"proof-stat\" data-visual-target=\"proof-stat\"><strong>73%</strong><span>关键观点记忆提升</span></div><div id=\"proof-note\" data-visual-target=\"proof-note\">运动 → 停顿 → 理解</div></section>","css":".proof-space{height:100%;position:relative}.proof-space>div{position:absolute}.proof-space #proof-chart{left:5%;top:18%;width:42%;font-size:36px}.bars{height:300px;display:flex;align-items:end;gap:24px}.bars i{width:80px;background:#E8753D;border-radius:12px 12px 2px 2px}.bars i:nth-child(1){height:22%}.bars i:nth-child(2){height:38%}.bars i:nth-child(3){height:51%}.bars i:nth-child(4){height:73%}.proof-space #proof-stat{right:8%;top:26%;display:flex;flex-direction:column}.proof-space #proof-stat strong{font:900 184px/1 'HF Data';color:#E8753D}.proof-space #proof-stat span{font-size:30px}.proof-space #proof-note{left:40%;bottom:8%;font-size:36px;color:#C9BBA8}","gsap":"tl.from('.bars i',{scaleY:0,transformOrigin:'bottom',duration:.7,stagger:.1,ease:'power3.out'},.2);"}
+    },
+    {
+      "id":"scene-resolution","order":3,"title":"让 AI 导演视线","purpose":"总结完整新链路","visualObjective":"对比旧新流程后连续拉远收束","startSec":11.9,"durationSec":6.1,
+      "targets":[
+        {"id":"resolution-title","type":"headline","component":"BigTitle","role":"primary","content":{"text":"让 AI 导演视线"},"layoutHint":"hero","weight":1,"emphasis":"contrast"},
+        {"id":"resolution-flow","type":"list","component":"Timeline","role":"secondary","content":{"text":"V2.0","items":["语义节拍","连续场景","唯一焦点","HyperFrames"]},"layoutHint":"right","weight":0.7,"emphasis":"underline"}
+      ],
+      "narration":[{"id":"resolution-n","text":"这就是从 AI 排页面，升级为 AI 导电影。","startSec":0.2,"endSec":5.7,"emphasisWords":["AI 导电影"]}],
+      "captions":[{"id":"resolution-c","text":"从 AI 排页面，升级为 AI 导电影。","startSec":0.25,"endSec":5.65,"emphasisWords":["AI 导电影"],"position":"bottom"}],
+      "shots":[
+        {"id":"resolution-compare","order":1,"type":"comparison","startSec":0,"durationSec":1.7,"framing":"medium","primaryFocusId":"resolution-flow","focusReason":"并列链路让观众看清产品能力变化","audienceIntent":"比较页面流程和导演流程","semanticTrigger":"旁白说到从 AI 排页面时","importance":"supporting","targetMotion":"static","camera":{"kind":"pan","intensity":0.28,"moveDurationSec":0.8,"easing":"sine.inOut"},"emphasis":"contrast","pace":"measured","holdSec":0.8,"narrationCueIds":["resolution-n"],"transitionToNext":"continuous_move"},
+        {"id":"resolution-continuous","order":2,"type":"continuous","startSec":1.7,"durationSec":1.8,"framing":"close","primaryFocusId":"resolution-title","focusReason":"连续重构图保持空间不断裂","audienceIntent":"把注意力自然移到最终结论","semanticTrigger":"旁白说到升级为时","importance":"key","targetMotion":"static","camera":{"kind":"reframe","intensity":0.34,"moveDurationSec":0.9,"easing":"power3.inOut"},"emphasis":"contrast","pace":"measured","holdSec":0.8,"narrationCueIds":["resolution-n"],"transitionToNext":"continuous_move"},
+        {"id":"resolution-pull","order":3,"type":"pull_out","startSec":3.5,"durationSec":2.6,"framing":"wide","primaryFocusId":"resolution-title","focusReason":"拉远重新呈现完整系统并完成总结","audienceIntent":"带着完整结构离开影片","semanticTrigger":"旁白说到 AI 导电影时","importance":"climax","targetMotion":"static","camera":{"kind":"pull","intensity":0.35,"moveDurationSec":1,"easing":"power2.inOut"},"emphasis":"contrast","pace":"calm","holdSec":1.5,"narrationCueIds":["resolution-n"],"transitionToNext":"match"}
+      ],
+      "transitionOut":{"type":"color_dip","durationSec":0.7,"direction":"out","easing":"sine.inOut"},
+      "hyperframes":{"html":"<section class=\"resolution-space\"><h2 id=\"resolution-title\" data-visual-target=\"resolution-title\">让 AI <strong>导演视线</strong></h2><aside id=\"resolution-flow\" data-visual-target=\"resolution-flow\"><b>V2.0</b><ol><li>语义节拍</li><li>连续场景</li><li>唯一焦点</li><li>HyperFrames</li></ol></aside></section>","css":".resolution-space{height:100%;display:grid;grid-template-columns:1.25fr .75fr;align-items:center;gap:8vw}.resolution-space h2{font:900 120px/1 'HF Display';letter-spacing:-.06em}.resolution-space h2 strong{display:block;color:#E8753D}.resolution-space aside{border-left:3px solid #E8753D;padding-left:42px}.resolution-space aside b{font:800 48px 'HF Data'}.resolution-space li{font-size:32px;margin:18px 0;color:#C9BBA8}","gsap":"tl.from('.resolution-space h2',{opacity:0,x:-45,duration:.65,ease:'power3.out'},.15);tl.from('.resolution-space li',{opacity:0,x:25,duration:.35,stagger:.12,ease:'power2.out'},.35);"}
+    }
+  ],
+  "audioPlan":{"voice":"mimo_default","speed":1,"narrationGain":1,"music":{"enabled":false,"assetPath":null,"volume":0.14,"duckUnderNarration":true},"captionStyle":{"enabled":true,"font":"identity","color":"#FFFFFF","size":38,"position":"bottom","background":"rgba(0,0,0,0.72)","dual":false},"watermark":false}
+}

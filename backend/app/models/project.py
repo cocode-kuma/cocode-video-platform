@@ -29,7 +29,7 @@ class Project(Base):
 
     # 配音设置
     voice: Mapped[str] = mapped_column(String(50), default="mimo_default")
-    speed: Mapped[float] = mapped_column(Float, default=1.0)
+    speed: Mapped[float] = mapped_column(Float, default=0.92)
     # 是否已生成配音
     has_tts: Mapped[bool] = mapped_column(default=False)
 

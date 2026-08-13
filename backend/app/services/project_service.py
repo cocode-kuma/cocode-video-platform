@@ -1,4 +1,4 @@
-"""Project 服务：CRUD + 文档保存 + 剪辑（删页/调序/复制，基于 document）。"""
+"""Project 服务：V2 文档持久化、版本与 V1 显式迁移兼容。"""
 
 import copy
 import json
@@ -167,6 +167,12 @@ def to_dict(proj: Project) -> dict:
         except (json.JSONDecodeError, TypeError):
             return default
 
+    document = loads(proj.document, {}) if proj.document else None
+    migration = None
+    if isinstance(document, dict) and document and document.get("version") != 2:
+        from app.ai.director_schema import validate_director_document
+        document = validate_director_document(document)
+        migration = document.get("migration") or {"sourceVersion": 1, "strategy": "page-to-continuous-scene", "warnings": []}
     return {
         "id": proj.id,
         "title": proj.title,
@@ -174,7 +180,9 @@ def to_dict(proj: Project) -> dict:
         "theme": proj.theme,
         "script": loads(proj.script, {}),
         "html": proj.html or "",
-        "document": loads(proj.document, {}) if proj.document else None,
+        "document": document,
+        "schema_version": 2 if document else None,
+        "migration": migration,
         "voice": proj.voice,
         "speed": proj.speed,
         "has_tts": proj.has_tts,
@@ -200,6 +208,8 @@ def save_html(project_id: str, html: str) -> Project | None:
 
 
 def save_document(project_id: str, document: dict) -> Project | None:
+    from app.ai.director_schema import validate_director_document
+    document = validate_director_document(document)
     title = (document.get("meta") or {}).get("title") or "未命名视频"
     return update(project_id, document=document, title=title)
 
@@ -212,9 +222,9 @@ def save_agent_document(
     label: str = "Agent 修改",
 ) -> Project:
     """校验 revision 后原子保存文档并创建版本快照。"""
-    from app.ai.doc_schema import validate_document
+    from app.ai.director_schema import validate_director_document
 
-    checked = validate_document(copy.deepcopy(document))
+    checked = validate_director_document(copy.deepcopy(document))
     db = SessionLocal()
     try:
         proj = db.get(Project, project_id)
@@ -252,7 +262,7 @@ def set_status(project_id: str, status: str) -> Project | None:
     return update(project_id, status=status)
 
 
-# ---------- 剪辑：直接操作 document.pages 结构 ----------
+# ---------- V1 迁移兼容：仅处理尚未迁移的 document.pages ----------
 def apply_page_action(
     project_id: str, action: str, index: int, target: int | None = None
 ) -> Project | None:

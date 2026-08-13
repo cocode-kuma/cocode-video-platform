@@ -18,7 +18,6 @@ app.add_middleware(
 )
 
 # 媒体静态服务（TTS 音频 / 导出 MP4）
-app.mount("/api/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")
 
 # 注册路由
 app.include_router(health.router, prefix="/api", tags=["health"])
@@ -30,6 +29,11 @@ app.include_router(article.router, prefix="/api", tags=["article"])
 app.include_router(auth.router, prefix="/api", tags=["auth"])
 app.include_router(payment.router, prefix="/api", tags=["payment"])
 app.include_router(agent.router, prefix="/api/agent", tags=["agent"])
+
+# Register static fallbacks after API routes so POST /api/hyperframes/* is not
+# swallowed by StaticFiles and incorrectly returned as Method Not Allowed.
+app.mount("/api/media", StaticFiles(directory=str(MEDIA_DIR)), name="media")
+app.mount("/api/hyperframes", StaticFiles(directory=str(MEDIA_DIR), html=True), name="hyperframes-projects")
 
 
 @app.on_event("startup")
@@ -54,3 +58,5 @@ def init_db():
 
     for run_id in agent_service.list_recoverable():
         agent_loop.start(run_id)
+    from app.services.hyperframes_tasks import recover_interrupted
+    recover_interrupted()

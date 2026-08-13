@@ -62,7 +62,7 @@ export default function Projects() {
           }}
         >
           {projects.map((p) => {
-            const pages = p.document?.pages
+            const pages = p.document?.scenes
             return (
               <div
                 key={p.id}
@@ -110,7 +110,7 @@ export default function Projects() {
                     {p.title}
                   </div>
                   <div className="dim" style={{ fontSize: 12, marginBottom: 8 }}>
-                    {pages ? `${pages.length} 页 · ` : ''}
+                    {pages ? `${pages.length} 个场景 · ` : ''}
                     {new Date(p.updated_at).toLocaleString('zh-CN')}
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>

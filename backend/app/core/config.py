@@ -8,7 +8,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / ".env")
 
 APP_NAME = "酷码视频工作室"
-APP_VERSION = "0.1.0"
+APP_VERSION = "2.0.0"
 
 # 数据库：开发期与 V1.0 均使用 SQLite（轻量、零配置，满足演示规模）
 DATA_DIR = BASE_DIR / "data"

@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 import uuid
+import copy
 from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import quote
@@ -13,6 +14,7 @@ from app.core.database import Base, SessionLocal
 from app.main import app
 from app.models import AgentEvent, AgentRun, AgentToolCall, Project, ProjectVersion, User  # noqa: F401
 from app.services import agent_service, project_service, user_service
+from app.ai.v1_migration import migrate_v1_to_v2
 
 
 class AgentApiTest(unittest.TestCase):
@@ -102,6 +104,16 @@ class AgentApiTest(unittest.TestCase):
         self.assertEqual(response.json()["context"]["outline"], outline)
         self.assertEqual(agent_service.get_tool_call(call_id).status, "succeeded")
 
+    def test_story_confirmation_persists_v2_story(self):
+        project = project_service.create(topic="V2 story", user_id=self.user.id)
+        run = agent_service.create_run(user_id=self.user.id, project_id=project.id, message="做导演视频", client_request_id=str(uuid.uuid4()), context={"messages": []})
+        call_id = f"{run.id}:story"; story={"title":"V2","coreThesis":"镜头引导视线","hook":"不是翻页","arc":[{"id":"b1","kind":"hook"}]}
+        agent_service.create_tool_call(run.id, call_id, 1, "generateStoryPlan", {"topic":"V2 story"})
+        agent_service.update_tool_call(call_id, status="waiting", result=story);agent_service.update_run(run.id,status="waiting",context={"messages":[]})
+        with patch("app.ai.agent_loop.start",return_value=True),TestClient(app) as client:
+            response=client.post(f"/api/agent/runs/{run.id}/tool-calls/{quote(call_id,safe='')}/response",json={"action":"confirm","value":story})
+        self.assertEqual(response.status_code,200);self.assertEqual(response.json()["context"]["story"],story)
+
     def test_sse_replays_only_events_after_cursor(self):
         project = project_service.create(topic="测试", user_id=self.user.id)
         run = agent_service.create_run(
@@ -117,6 +129,57 @@ class AgentApiTest(unittest.TestCase):
             self.assertNotIn('"seq": 1', response.text)
             self.assertIn('"seq": 2', response.text)
             self.assertIn('"content": "完成"', response.text)
+
+
+    def test_edit_and_compile_is_one_revisioned_transaction(self):
+        document = migrate_v1_to_v2({
+            "version": 1,
+            "meta": {"title": "Camera", "topic": "AI", "aspect": "16:9", "fps": 30},
+            "pages": [{"id": "p1", "index": 1, "durationSec": 4, "elements": [
+                {"id": "focus", "type": "BigTitle", "props": {"text": "Focus"}},
+            ], "narration": "Focus", "subtitle": "Focus"}],
+        })
+        project = project_service.create(topic="AI", user_id=self.user.id)
+        project = project_service.save_document(project.id, document)
+        scene_id = document["scenes"][0]["id"]
+        changed = copy.deepcopy(document)
+        changed["scenes"][0]["title"] = "AI rewritten"
+        compiled = {"compilationHash": "hash-2", "changedScenes": ["p1"]}
+        semantic = {"passed": True, "issues": [], "summary": {"errors": 0, "warnings": 0}}
+        with (
+            patch("app.api.routes.export.doc_edit.stream", return_value=iter(["{}"])),
+            patch("app.api.routes.export.doc_edit.apply", return_value=changed),
+            patch("app.api.routes.export.doc_edit.affected_scene_ids", return_value={scene_id}),
+            patch("app.api.routes.export.compile_project", return_value=compiled) as compiler,
+            patch("app.api.routes.export.hyperframes_tasks.quality_analysis", return_value=semantic),
+            TestClient(app) as client,
+        ):
+            response = client.post(f"/api/hyperframes/{project.id}/edit-and-compile", json={
+                "instruction": "rewrite copy", "scene_id": scene_id,
+                "expected_revision": project.revision,
+            })
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertEqual(payload["revision"], project.revision + 1)
+        self.assertEqual(payload["affectedSceneIds"], [scene_id])
+        self.assertIn("hash=hash-2", payload["preview"]["url"])
+        compiler.assert_called_once()
+        self.assertEqual(compiler.call_args.kwargs["affected_scene_ids"], {scene_id})
+
+    def test_edit_and_compile_rejects_stale_revision_before_ai_call(self):
+        document = migrate_v1_to_v2({
+            "version": 1, "meta": {"title": "V2", "topic": "AI", "aspect": "16:9", "fps": 30},
+            "pages": [{"id": "p1", "index": 1, "durationSec": 3,
+                       "elements": [{"id": "f", "type": "BigTitle", "props": {"text": "F"}}]}],
+        })
+        project = project_service.create(topic="AI", user_id=self.user.id)
+        project_service.save_document(project.id, document)
+        with patch("app.api.routes.export.doc_edit.stream") as ai, TestClient(app) as client:
+            response = client.post(f"/api/hyperframes/{project.id}/edit-and-compile", json={
+                "instruction": "change", "scene_id": "p1", "expected_revision": 0,
+            })
+        self.assertEqual(response.status_code, 409)
+        ai.assert_not_called()
 
 
 if __name__ == "__main__":

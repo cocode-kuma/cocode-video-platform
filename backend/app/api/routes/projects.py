@@ -47,10 +47,25 @@ def update_project(project_id: str, req: ProjectUpdate, user: User = Depends(cur
     if not project_service.is_owned_by(current, user.id):
         raise HTTPException(status_code=403, detail="无权修改该项目")
     fields = req.model_dump(exclude_none=True)
+    # 字幕样式属于 DirectorDocument V2 的渲染真相；旧数据库列仅保留兼容读取。
+    if "subtitle_style" in fields:
+        data = project_service.to_dict(current)
+        document = data.get("document") or {}
+        if document.get("version") == 2:
+            style = dict(fields["subtitle_style"])
+            if style.get("font") not in {"identity", "sans-serif", "serif", "monospace"}:
+                style["font"] = "identity"
+            if document.setdefault("audioPlan", {}).get("captionStyle") != style:
+                document["audioPlan"]["captionStyle"] = style
+                fields["document"] = document
     proj = project_service.update(project_id, **fields)
     if not proj:
         raise HTTPException(status_code=404, detail="项目不存在")
-    return project_service.to_dict(proj)
+    result = project_service.to_dict(proj)
+    if "document" in fields:
+        from app.services.hyperframes_compiler import compile_project
+        compile_project(project_id, result["document"])
+    return result
 
 
 @router.delete("/projects/{project_id}")
@@ -85,6 +100,22 @@ def copy_project(project_id: str, user: User = Depends(current_user)):
     if not clone:
         raise HTTPException(status_code=404, detail="项目不存在")
     return project_service.to_dict(clone)
+
+
+@router.post("/projects/{project_id}/migrate-v2")
+def migrate_project_v2(project_id: str, user: User = Depends(current_user)):
+    """显式、可审计地把旧 V1 文档写入为 V2，并创建版本快照。"""
+    current = project_service.get(project_id)
+    if not project_service.is_owned_by(current, user.id):
+        raise HTTPException(status_code=403 if current else 404, detail="无权访问该项目" if current else "项目不存在")
+    import json
+    try: raw = json.loads(current.document or "{}")
+    except json.JSONDecodeError as exc: raise HTTPException(status_code=400, detail="旧项目文档已损坏，无法迁移") from exc
+    from app.ai.director_schema import validate_director_document
+    from app.services.hyperframes_compiler import compile_project
+    document = validate_director_document(raw)
+    saved = project_service.save_agent_document(project_id, document, expected_revision=int(current.revision or 0), label="显式迁移 ProjectDocument V1 → DirectorDocument V2")
+    return {"project": project_service.to_dict(saved), "migration": document.get("migration"), "compile": compile_project(project_id, document)}
 
 
 # ---------- 版本历史 + 撤销 ----------

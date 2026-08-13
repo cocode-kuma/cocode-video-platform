@@ -1,4 +1,4 @@
-"""生成与修改路由（V1.0）：文档生成 + 增量修改 + 页面剪辑，全部 SSE 流式。
+"""DirectorDocument V2 生成与镜头增量修改，全部 SSE 流式。
 
 生成在独立守护线程中执行：客户端断开（如刷新）后线程继续跑完并落库，
 刷新后的客户端通过轮询项目 status 即可拿到结果，不会重复生成。
@@ -69,7 +69,7 @@ def _stream_response(pid: str | None, worker):
 
 @router.post("/doc")
 def gen_doc(req: DocRequest, user: User = Depends(current_user)):
-    """V1.0：流式生成完整 ProjectDocument。无 project_id 则新建。"""
+    """V2.0：流式生成完整 DirectorDocument。无 project_id 则新建。"""
 
     # 配额校验（演示用户与 Pro 不受限）
     if not user_service.can_generate(user):
@@ -98,6 +98,8 @@ def gen_doc(req: DocRequest, user: User = Depends(current_user)):
                 _put(q, ("delta", delta))
             document = doc_gen.parse("".join(buf))
             project_service.save_document(pid, document)
+            from app.services.hyperframes_compiler import compile_project
+            compile_project(pid, document)
             project_service.save_version(pid, document, label="生成视频")
             user_service.increment_quota(user.id)
             project_service.set_status(pid, "idle")
@@ -111,7 +113,7 @@ def gen_doc(req: DocRequest, user: User = Depends(current_user)):
 
 @router.post("/doc-edit")
 def gen_doc_edit(req: DocEditRequest, user: User = Depends(current_user)):
-    """V1.0：增量修改文档（点选元素 / 选中页 / 自然语言 ops）。"""
+    """V2.0：按场景或镜头执行自然语言增量修改。"""
 
     pid = req.project_id
     proj = project_service.get(pid) if pid else None
@@ -131,17 +133,20 @@ def gen_doc_edit(req: DocEditRequest, user: User = Depends(current_user)):
             buf: list[str] = []
             for delta in doc_edit.stream(
                 document, req.instruction,
-                page_id=req.page_id, element_id=req.element_id,
+                scene_id=req.scene_id, shot_id=req.shot_id, page_id=req.page_id, element_id=req.element_id,
                 use_pro=req.use_pro,
             ):
                 buf.append(delta)
                 _put(q, ("delta", delta))
             new_doc = doc_edit.apply(
-                document, "".join(buf), page_id=req.page_id, element_id=req.element_id,
+                document, "".join(buf), scene_id=req.scene_id, shot_id=req.shot_id, page_id=req.page_id, element_id=req.element_id,
             )
-            from app.ai.doc_schema import validate_document
-            new_doc = validate_document(new_doc)
+            from app.ai.director_schema import validate_director_document
+            new_doc = validate_director_document(new_doc)
             project_service.save_document(pid, new_doc)
+            from app.services.hyperframes_compiler import compile_project
+            affected = doc_edit.affected_scene_ids("".join(buf))
+            compile_project(pid, new_doc, affected_scene_ids=affected or None)
             project_service.save_version(pid, new_doc, label=f"修改：{req.instruction[:24]}")
             project_service.set_status(pid, "idle")
             _put(q, ("done", {"type": "done", "project_id": pid, "document": new_doc}))
@@ -154,12 +159,14 @@ def gen_doc_edit(req: DocEditRequest, user: User = Depends(current_user)):
 
 @router.post("/projects/{project_id}/page-action")
 def page_action(project_id: str, body: dict, user: User = Depends(current_user)):
-    """直接操作页面结构（删页/调序/复制），即时返回，不走 AI。"""
+    """仅供未迁移 V1 客户端读取；V2 项目明确拒绝页面操作。"""
     current = project_service.get(project_id)
     if not current:
         raise HTTPException(status_code=404, detail="项目不存在")
     if not project_service.is_owned_by(current, user.id):
         raise HTTPException(status_code=403, detail="无权修改该项目")
+    if (project_service.to_dict(current).get("document") or {}).get("version") == 2:
+        raise HTTPException(status_code=409, detail="V2 项目不支持页面操作，请编辑故事、场景或镜头")
     action = body.get("action")
     index = int(body.get("index", 0))
     target = body.get("target")

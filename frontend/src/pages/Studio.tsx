@@ -1,264 +1,509 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import Preview from '../components/Preview'
-import PagesBar from '../components/PagesBar'
-import VoicePanel from '../components/VoicePanel'
-import SubtitlePanel from '../components/SubtitlePanel'
-import ExportPanel from '../components/ExportPanel'
-import VersionPanel from '../components/VersionPanel'
-import AgentComposer from '../components/agent/AgentComposer'
-import AgentIcon from '../components/agent/AgentIcon'
-import AgentThread from '../components/agent/AgentThread'
-import ProjectRail from '../components/agent/ProjectRail'
-import CommandPalette, { type CommandAction } from '../components/agent/CommandPalette'
-import { useAgentRun } from '../hooks/useAgentRun'
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Preview from "../components/Preview";
+import ShotTimeline from "../components/ShotTimeline";
+import ExportPanel from "../components/ExportPanel";
+import VoicePanel from "../components/VoicePanel";
+import SubtitlePanel from "../components/SubtitlePanel";
+import MusicPanel from "../components/MusicPanel";
+import VersionPanel from "../components/VersionPanel";
+import AgentComposer from "../components/agent/AgentComposer";
+import AgentThread from "../components/agent/AgentThread";
+import ProjectRail from "../components/agent/ProjectRail";
+import AgentIcon from "../components/agent/AgentIcon";
+import { useAgentRun } from "../hooks/useAgentRun";
 import {
-  DEFAULT_SUBTITLE, generateTTS, getProject, getVoices, pageAction,
-  streamExportMp4, undoProject, updateProject,
-} from '../api/studio'
-import type { AspectRatio, ChatMessage, Project, SubtitleConfig, TtsAudio, Voice } from '../api/types'
-import type { ProjectDocument } from '../remotion/schema/types'
+  cancelRender,
+  createRender,
+  editAndCompile,
+  DEFAULT_SUBTITLE,
+  generateTTS,
+  getProject,
+  getRender,
+  getVoices,
+  qualityCheck,
+  undoProject,
+  updateProject,
+  uploadHyperFramesAsset,
+  updateHyperFramesAudioPlan,
+} from "../api/studio";
+import type {
+  AspectRatio,
+  ChatMessage,
+  Project,
+  SubtitleConfig,
+  TtsAudio,
+  Voice,
+} from "../api/types";
+import type { DirectorDocument, RenderTask } from "../director/types";
 
-type CanvasTab = 'preview' | 'voice' | 'subtitle' | 'export' | 'history'
-
+type Tab =
+  | "preview"
+  | "voice"
+  | "subtitle"
+  | "music"
+  | "quality"
+  | "export"
+  | "history";
 export default function Studio() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const { projectId: urlProjectId } = useParams()
-  const init = location.state as { topic?: string; theme?: string; aspect?: AspectRatio; template?: string; context?: string } | null
-
-  const [projectId, setProjectId] = useState<string | undefined>(urlProjectId)
-  const [topic, setTopic] = useState(init?.topic || '')
-  const [theme, setTheme] = useState(init?.theme || '商务')
-  const [aspect, setAspect] = useState<AspectRatio>(init?.aspect || '16:9')
-  const [document, setDocument] = useState<ProjectDocument | null>(null)
-  const [revision, setRevision] = useState(0)
-  const [currentPage, setCurrentPage] = useState(1)
-  const [editMode, setEditMode] = useState(false)
-  const [voices, setVoices] = useState<Voice[]>([])
-  const [voice, setVoice] = useState('mimo_default')
-  const [speed, setSpeed] = useState(1)
-  const [subtitleStyle, setSubtitleStyle] = useState<SubtitleConfig>(DEFAULT_SUBTITLE)
-  const [audios, setAudios] = useState<TtsAudio[]>([])
-  const [hasTts, setHasTts] = useState(false)
-  const [generatingTts, setGeneratingTts] = useState(false)
-  const [plan, setPlan] = useState('free')
-  const [legacyMessages, setLegacyMessages] = useState<ChatMessage[]>([])
-  const [canvasTab, setCanvasTab] = useState<CanvasTab>('preview')
-  const [railCollapsed, setRailCollapsed] = useState(() => localStorage.getItem('km:rail') === 'collapsed')
-  const [canvasCollapsed, setCanvasCollapsed] = useState(false)
-  const [mobileTab, setMobileTab] = useState<'agent' | 'canvas'>('agent')
-  const [commandOpen, setCommandOpen] = useState(false)
-  const [exportState, setExportState] = useState<{ active: boolean; percent: number; message: string; url?: string; filename?: string } | null>(null)
-  const startedRef = useRef(false)
-  const readyRef = useRef(false)
-
-  const pages = useMemo(() => document?.pages || [], [document])
-  const audioMap = useMemo(() => Object.fromEntries(audios.map((audio) => [audio.index, audio.url])), [audios])
-  const title = document?.meta.title || topic || '未命名视频'
-
-  const applyProject = useCallback((project: Project) => {
-    setProjectId(project.id)
-    setTopic(project.topic || '')
-    setTheme(project.theme || '商务')
-    setDocument(project.document || null)
-    if (project.document?.meta.aspect) setAspect(project.document.meta.aspect)
-    setRevision(project.revision || 0)
-    setVoice(project.voice || 'mimo_default')
-    setSpeed(project.speed || 1)
-    if (project.subtitle_style && 'color' in project.subtitle_style) setSubtitleStyle(project.subtitle_style as SubtitleConfig)
-    setHasTts(project.has_tts)
-    setPlan(project.plan || 'free')
-    setLegacyMessages(Array.isArray(project.messages) ? project.messages : [])
-  }, [])
-
-  const onAgentProjectUpdated = useCallback((payload: Record<string, any>) => {
-    if (payload.document) setDocument(payload.document as ProjectDocument)
-    if (typeof payload.revision === 'number') setRevision(payload.revision)
-    const pageId = String(payload.pageId || '')
-    if (pageId && payload.document) {
-      const page = (payload.document as ProjectDocument).pages.find((item) => item.id === pageId)
-      if (page) setCurrentPage(page.index)
-    } else if (pageId && document) {
-      const page = document.pages.find((item) => item.id === pageId)
-      if (page) setCurrentPage(page.index)
+  const location = useLocation(),
+    navigate = useNavigate(),
+    { projectId: urlId } = useParams();
+  const init = location.state as {
+    topic?: string;
+    theme?: string;
+    aspect?: AspectRatio;
+    template?: string;
+    context?: string;
+  } | null;
+  const [projectId, setProjectId] = useState<string | undefined>(urlId),
+    [topic, setTopic] = useState(init?.topic || ""),
+    [theme, setTheme] = useState(init?.theme || "商务"),
+    [aspect, setAspect] = useState<AspectRatio>(init?.aspect || "16:9"),
+    [document, setDocument] = useState<DirectorDocument | null>(null),
+    [revision, setRevision] = useState(0),
+    [previewRevision, setPreviewRevision] = useState<string | number>(0),
+    [sceneId, setSceneId] = useState<string>(),
+    [shotId, setShotId] = useState<string>(),
+    [voices, setVoices] = useState<Voice[]>([]),
+    [voice, setVoice] = useState("mimo_default"),
+    [speed, setSpeed] = useState(.92),
+    [subtitleStyle, setSubtitleStyle] =
+      useState<SubtitleConfig>(DEFAULT_SUBTITLE),
+    [audios, setAudios] = useState<TtsAudio[]>([]),
+    [hasTts, setHasTts] = useState(false),
+    [generatingTts, setGeneratingTts] = useState(false),
+    [plan, setPlan] = useState("free"),
+    [legacyMessages, setLegacyMessages] = useState<ChatMessage[]>([]),
+    [tab, setTab] = useState<Tab>("preview"),
+    [railCollapsed, setRailCollapsed] = useState(false),
+    [canvasCollapsed, setCanvasCollapsed] = useState(false),
+    [mobileTab, setMobileTab] = useState<"agent" | "canvas">("agent"),
+    [compileState, setCompileState] = useState("待生成"),
+    [quality, setQuality] = useState<Record<string, any> | null>(null),
+    [qualityBusy, setQualityBusy] = useState(false),
+    [task, setTask] = useState<RenderTask | null>(null);
+  const started = useRef(false);
+  const title = document?.meta.title || topic || "未命名视频";
+  const issues = useMemo(
+    () => quality?.stages?.semantic?.issues || [],
+    [quality],
+  );
+  void audios;
+  void plan;
+  const applyProject = useCallback((p: Project) => {
+    setProjectId(p.id);
+    setTopic(p.topic || "");
+    setTheme(p.theme || "商务");
+    setDocument(p.document);
+    setRevision(p.revision || 0);
+    setVoice(p.voice || "mimo_default");
+    setSpeed(p.speed || .92);
+    setHasTts(p.has_tts);
+    setPlan(p.plan || "free");
+    setLegacyMessages(Array.isArray(p.messages) ? p.messages : []);
+    if (p.document) {
+      setAspect(p.document.meta.aspect);
+      const cs = p.document.audioPlan.captionStyle;
+      setSubtitleStyle({
+        enabled: cs.enabled,
+        font: cs.font,
+        color: cs.color,
+        size: cs.size,
+        position: cs.position,
+        background: cs.background,
+        dual: cs.dual,
+      });
+      setSceneId((s) =>
+        s && p.document?.scenes.some((x) => x.id === s)
+          ? s
+          : p.document?.scenes[0]?.id,
+      );
+      setCompileState("已编译");
     }
-    setCanvasTab('preview')
-    setMobileTab('canvas')
-  }, [document])
-
+  }, []);
+  const updated = useCallback((payload: Record<string, any>) => {
+    if (payload.document) {
+      const d = payload.document as DirectorDocument;
+      setDocument(d);
+      setSceneId(String(payload.sceneId || d.scenes[0]?.id));
+      setShotId(String(payload.shotId || d.scenes[0]?.shots[0]?.id));
+      setCompileState("局部编译完成");
+    }
+    if (typeof payload.revision === "number") setRevision(payload.revision);
+    setTab("preview");
+    setMobileTab("canvas");
+  }, []);
   const agent = useAgentRun({
-    projectId, aspect, theme, template: init?.template, context: init?.context,
+    projectId,
+    aspect,
+    theme,
+    template: init?.template,
+    context: init?.context,
     onProjectCreated: (id) => {
-      setProjectId(id)
-      if (urlProjectId !== id) navigate(`/studio/${id}`, { replace: true })
+      setProjectId(id);
+      if (urlId !== id) navigate(`/studio/${id}`, { replace: true });
     },
-    onProjectUpdated: onAgentProjectUpdated,
-  })
-
-  useEffect(() => { getVoices().then(setVoices).catch(() => undefined) }, [])
-
+    onProjectUpdated: updated,
+  });
   useEffect(() => {
-    if (!urlProjectId) {
-      setProjectId(undefined)
-      setDocument(null)
-      setRevision(0)
-      setCurrentPage(1)
-      setTopic(init?.topic || '')
-      setLegacyMessages([])
-      setTheme(init?.theme || '商务')
-      setAspect(init?.aspect || '16:9')
-      startedRef.current = false
-      readyRef.current = true
-      return
+    getVoices()
+      .then(setVoices)
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (!urlId) {
+      setDocument(null);
+      setProjectId(undefined);
+      started.current = false;
+      return;
     }
-    readyRef.current = false
-    getProject(urlProjectId).then((project) => {
-      applyProject(project)
-      readyRef.current = true
-    }).catch(() => navigate('/studio', { replace: true }))
-  }, [applyProject, init?.aspect, init?.theme, init?.topic, navigate, urlProjectId])
-
+    getProject(urlId)
+      .then(applyProject)
+      .catch(() => navigate("/studio", { replace: true }));
+  }, [urlId, applyProject, navigate]);
   useEffect(() => {
-    if (startedRef.current || urlProjectId || !init?.topic) return
-    startedRef.current = true
-    void agent.send(init.topic).catch(() => { startedRef.current = false })
-  }, [agent, init?.topic, urlProjectId])
-
+    if (started.current || urlId || !init?.topic) return;
+    started.current = true;
+    void agent.send(init.topic);
+  }, [agent, init?.topic, urlId]);
   useEffect(() => {
-    localStorage.setItem('km:rail', railCollapsed ? 'collapsed' : 'open')
-  }, [railCollapsed])
-
+    if (!projectId) return;
+    const t = setTimeout(
+      () =>
+        updateProject(projectId, {
+          title,
+          topic,
+          voice,
+          speed,
+          subtitle_style: subtitleStyle,
+          has_tts: hasTts,
+        })
+          .then((p) => {
+            setRevision(p.revision);
+            setDocument(p.document);
+          })
+          .catch(() => {}),
+      700,
+    );
+    return () => clearTimeout(t);
+  }, [projectId, title, topic, voice, speed, subtitleStyle, hasTts]);
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault()
-        setCommandOpen((value) => !value)
-      }
-      if (event.key === 'Escape') setCommandOpen(false)
-    }
-    window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
-  }, [])
-
-  useEffect(() => {
-    if (!projectId || !readyRef.current) return
-    const timer = window.setTimeout(() => {
-      updateProject(projectId, {
-        title, topic, voice, speed, subtitle_style: subtitleStyle, has_tts: hasTts,
-      }).catch(() => undefined)
-    }, 700)
-    return () => window.clearTimeout(timer)
-  }, [hasTts, projectId, speed, subtitleStyle, title, topic, voice])
-
+    if (!task || !["queued", "running"].includes(task.status)) return;
+    const timer = setInterval(
+      () =>
+        getRender(task.id)
+          .then(setTask)
+          .catch(() => {}),
+      1200,
+    );
+    return () => clearInterval(timer);
+  }, [task]);
   const send = async (message: string) => {
-    if (!topic) setTopic(message)
-    await agent.send(message)
-  }
-
-  const submitElementEdit = async (instruction: string, pageId?: string, elementId?: string) => {
-    const target = elementId
-      ? `请调用 editElement 修改 pageId=${pageId}、elementId=${elementId}。修改要求：${instruction}。当前 expectedRevision=${revision}。修改后调用 previewVideo 定位 pageId=${pageId}。`
-      : `请调用 editPage 修改 pageId=${pageId}。修改要求：${instruction}。当前 expectedRevision=${revision}。修改后调用 previewVideo。`
-    setEditMode(false)
-    setMobileTab('agent')
-    await send(target)
-  }
-
-  const handlePageAction = async (action: 'delete' | 'move' | 'duplicate', index: number, target?: number) => {
-    if (!projectId) return
-    if (action === 'delete') {
-      const page = pages[index - 1]
-      if (page && window.confirm(`确定删除第 ${index} 页？`)) await send(`请调用 removePage 删除 pageId=${page.id}，expectedRevision=${revision}，然后预览视频。`)
-      return
-    }
-    if (action === 'move') {
-      const page = pages[index - 1]
-      const after = target && target > 1 ? pages[target - 2] : undefined
-      if (page) await send(`请调用 reorderPages，把 pageId=${page.id} 移动到 ${after ? `afterPageId=${after.id}` : '视频最前面'}，expectedRevision=${revision}，然后预览。`)
-      return
-    }
-    const result = await pageAction(projectId, action, index, target)
-    if (result.ok && result.project) applyProject(result.project)
-  }
-
-  const handleUndo = async () => {
-    if (!projectId) return
-    try { applyProject(await undoProject(projectId)) } catch { /* 无可撤销版本 */ }
-  }
-
-  const generateVoice = async () => {
-    if (!projectId) return
-    setGeneratingTts(true)
+    if (!topic) setTopic(message);
+    await agent.send(message);
+  };
+  const edit = async (instruction: string, sid: string, shid?: string) => {
+    if (!projectId) return;
+    setCompileState("AI 正在重写场景源码…");
     try {
-      const result = await generateTTS(projectId, voice, speed)
-      setAudios(result.audios)
-      setHasTts(true)
-    } finally { setGeneratingTts(false) }
-  }
-
-  const exportMp4 = async () => {
-    if (!projectId) return
-    setExportState({ active: true, percent: 0, message: '准备中…' })
-    await streamExportMp4(projectId, (event) => {
-      if (event.type === 'progress') setExportState({ active: true, percent: event.percent, message: event.message })
-      else if (event.type === 'done') setExportState({ active: false, percent: 100, message: '导出完成', url: event.url, filename: event.filename })
-      else if (event.type === 'error') setExportState({ active: false, percent: 0, message: `失败：${event.message}` })
-    }).catch((cause) => setExportState({ active: false, percent: 0, message: `失败：${String(cause)}` }))
-  }
-
-  const busy = !!agent.activeRun && ['queued', 'running'].includes(agent.activeRun.status)
-  const waiting = agent.activeRun?.status === 'waiting'
-  const commandActions = useMemo<CommandAction[]>(() => [
-    { id: 'new', label: '新建视频', hint: 'N', run: () => navigate('/studio') },
-    { id: 'projects', label: railCollapsed ? '展开项目栏' : '收起项目栏', run: () => setRailCollapsed((value) => !value) },
-    { id: 'preview', label: '打开视频预览', run: () => { setCanvasCollapsed(false); setCanvasTab('preview'); setMobileTab('canvas') } },
-    { id: 'voice', label: '打开配音设置', run: () => { setCanvasCollapsed(false); setCanvasTab('voice'); setMobileTab('canvas') } },
-    { id: 'subtitle', label: '打开字幕设置', run: () => { setCanvasCollapsed(false); setCanvasTab('subtitle'); setMobileTab('canvas') } },
-    { id: 'history', label: '打开版本历史', run: () => { setCanvasCollapsed(false); setCanvasTab('history'); setMobileTab('canvas') } },
-    { id: 'export', label: '打开导出面板', run: () => { setCanvasCollapsed(false); setCanvasTab('export'); setMobileTab('canvas') } },
-  ], [navigate, railCollapsed])
-
+      const result = await editAndCompile(projectId, {
+        instruction, sceneId: sid, shotId: shid, expectedRevision: revision,
+      });
+      setDocument(result.document);
+      setRevision(result.revision);
+      setPreviewRevision(`${result.revision}-${result.preview.compilationHash}`);
+      setQuality(result.quality);
+      setSceneId(sid);
+      if (shid) setShotId(shid);
+      setCompileState(`已增量编译 ${result.affectedSceneIds.length} 个场景`);
+      setTab("preview");
+      setMobileTab("canvas");
+    } catch (error) {
+      setCompileState(error instanceof Error ? `修改失败：${error.message}` : "修改失败");
+      throw error;
+    }
+  };
+  const selectShot = (sid: string, id: string) => {
+    setSceneId(sid);
+    setShotId(id);
+  };
+  const selectTarget = async (sid: string, targetId: string) => {
+    const scene = document?.scenes.find((s) => s.id === sid),
+      shot = scene?.shots.find((s) => s.id === shotId);
+    if (shot)
+      await edit(
+        `把当前镜头的唯一主焦点改为 ${targetId}，保持时长和其他镜头不变`,
+        sid,
+        shot.id,
+      );
+  };
+  const runQuality = async (draft = false) => {
+    if (!projectId) return;
+    setQualityBusy(true);
+    try {
+      setQuality(await qualityCheck(projectId, draft));
+      setCompileState("质量检查完成");
+    } finally {
+      setQualityBusy(false);
+    }
+  };
+  const render = async (q: "draft" | "standard" | "high") => {
+    if (projectId) setTask(await createRender(projectId, q));
+  };
+  const generateVoice = async () => {
+    if (!projectId) return;
+    setGeneratingTts(true);
+    try {
+      const r = await generateTTS(projectId, voice, speed);
+      setAudios(r.audios);
+      setHasTts(true);
+      setCompileState("音频已编译");
+    } finally {
+      setGeneratingTts(false);
+    }
+  };
+  const uploadMusic = async (file: File) => {
+    if (!projectId) return;
+    setGeneratingTts(true);
+    try {
+      const r = await uploadHyperFramesAsset(projectId, "music", file);
+      applyProject(r.project);
+      setCompileState("配乐已编译");
+    } finally {
+      setGeneratingTts(false);
+    }
+  };
+  const changeAudioPlan = async (patch: {musicEnabled?:boolean;musicVolume?:number;duckUnderNarration?:boolean}) => {
+    if (!projectId) return;
+    const result = await updateHyperFramesAudioPlan(projectId, patch);
+    applyProject(result.project);
+    setCompileState("音频计划已编译");
+  };
+  const busy =
+      !!agent.activeRun &&
+      ["queued", "running"].includes(agent.activeRun.status),
+    waiting = agent.activeRun?.status === "waiting";
   return (
-    <div className="studio-v15">
-      <ProjectRail projectId={projectId} title={title} pages={pages} currentPage={currentPage} collapsed={railCollapsed} onToggle={() => setRailCollapsed((value) => !value)} onGotoPage={setCurrentPage} onOpenHistory={() => { setCanvasTab('history'); setCanvasCollapsed(false); setMobileTab('canvas') }} />
-
-      <main className={`agent-workspace ${mobileTab === 'agent' ? 'is-mobile-active' : ''}`}>
+    <div className="studio-v15 director-studio">
+      <ProjectRail
+        projectId={projectId}
+        title={title}
+        document={document}
+        currentSceneId={sceneId}
+        collapsed={railCollapsed}
+        onToggle={() => setRailCollapsed((x) => !x)}
+        onGotoScene={(id) => {
+          setSceneId(id);
+          setShotId(document?.scenes.find((s) => s.id === id)?.shots[0]?.id);
+        }}
+        onOpenHistory={() => setTab("history")}
+      />
+      <main
+        className={`agent-workspace ${mobileTab === "agent" ? "is-mobile-active" : ""}`}
+      >
         <header className="workspace-header">
-          <div><strong>{title}</strong><span className={`connection-dot connection-dot--${agent.connection}`} /> <small>{agent.connection === 'live' ? 'Agent 已连接' : agent.connection === 'offline' ? '正在重连' : `revision ${revision}`}</small></div>
+          <div>
+            <strong>{title}</strong>
+            <span className="v2-badge">V2 导演</span>
+            <small>revision {revision}</small>
+          </div>
           <div className="workspace-actions">
-            <button className="command-trigger" onClick={() => setCommandOpen(true)} title="快速操作"><span>⌘K</span></button>
-            <button onClick={handleUndo} disabled={!document || busy} title="撤销"><span>↶</span>撤销</button>
-            <button onClick={() => { setCanvasCollapsed(false); setCanvasTab('preview'); setMobileTab('canvas') }}><AgentIcon name="play" size={16} />预览</button>
-            <button className="is-primary" disabled={!document || busy} onClick={() => send(`请调用 exportVideo 导出当前视频，格式 mp4，分辨率 ${plan === 'pro' ? '1080p' : '720p'}。`)}>导出</button>
+            <button
+              onClick={() =>
+                projectId && undoProject(projectId).then(applyProject)
+              }
+              disabled={!document || busy}
+            >
+              ↶ 撤销
+            </button>
+            <button
+              onClick={() => {
+                setTab("quality");
+                void runQuality(false);
+              }}
+              disabled={!document || qualityBusy}
+            >
+              <AgentIcon name="spark" size={16} />
+              质量检查
+            </button>
+            <button
+              className="is-primary"
+              onClick={() => setTab("export")}
+              disabled={!document}
+            >
+              导出
+            </button>
           </div>
         </header>
-        <AgentThread runs={agent.runs} events={agent.events} progress={agent.progress} legacyMessages={legacyMessages} legacyProject={projectId && topic ? { title, topic } : undefined} onRespond={agent.respond} onRetry={agent.retry} />
-        {agent.error && <div className="workspace-error">{agent.error}</div>}
-        <AgentComposer busy={busy} waiting={waiting} onSend={send} onCancel={agent.cancel} />
+        <AgentThread
+          runs={agent.runs}
+          events={agent.events}
+          progress={agent.progress}
+          legacyMessages={legacyMessages}
+          legacyProject={projectId && topic ? { title, topic } : undefined}
+          onRespond={agent.respond}
+          onRetry={agent.retry}
+        />
+        <AgentComposer
+          busy={busy}
+          waiting={waiting}
+          onSend={send}
+          onCancel={agent.cancel}
+        />
       </main>
-
-      <aside className={`canvas-workspace ${canvasCollapsed ? 'is-collapsed' : ''} ${mobileTab === 'canvas' ? 'is-mobile-active' : ''}`}>
+      <aside
+        className={`canvas-workspace ${canvasCollapsed ? "is-collapsed" : ""} ${mobileTab === "canvas" ? "is-mobile-active" : ""}`}
+      >
         <header className="canvas-header">
           <nav>
-            {(['preview', 'voice', 'subtitle', 'export', 'history'] as CanvasTab[]).map((tab) => <button key={tab} className={canvasTab === tab ? 'is-active' : ''} onClick={() => setCanvasTab(tab)}>{tab === 'preview' ? '预览' : tab === 'voice' ? '配音' : tab === 'subtitle' ? '字幕' : tab === 'export' ? '导出' : '历史'}</button>)}
+            {(
+              [
+                "preview",
+                "voice",
+                "subtitle",
+                "music",
+                "quality",
+                "export",
+                "history",
+              ] as Tab[]
+            ).map((x) => (
+              <button
+                key={x}
+                className={tab === x ? "is-active" : ""}
+                onClick={() => setTab(x)}
+              >
+                {
+                  {
+                    preview: "预览",
+                    voice: "配音",
+                    subtitle: "字幕",
+                    music: "配乐",
+                    quality: "质量",
+                    export: "导出",
+                    history: "历史",
+                  }[x]
+                }
+              </button>
+            ))}
           </nav>
-          <button className="canvas-collapse" onClick={() => setCanvasCollapsed((value) => !value)} title={canvasCollapsed ? '展开画布' : '收起画布'}><AgentIcon name="panel" size={17} /></button>
+          <button
+            className="canvas-collapse"
+            onClick={() => setCanvasCollapsed((x) => !x)}
+          >
+            <AgentIcon name="panel" size={17} />
+          </button>
         </header>
-        {!canvasCollapsed && <div className="canvas-body">
-          {canvasTab === 'preview' && <>
-            <div className="canvas-preview"><Preview document={document} audioUrls={audioMap} subtitleStyle={subtitleStyle} currentPage={currentPage} editMode={editMode} onGotoPage={setCurrentPage} onToggleEditMode={setEditMode} onSubmitEdit={submitElementEdit} onCancelEdit={() => setEditMode(false)} /></div>
-            {!!pages.length && <div className="canvas-pages"><PagesBar pages={pages} currentPage={currentPage} onGoto={setCurrentPage} onAction={handlePageAction} /></div>}
-          </>}
-          {canvasTab === 'voice' && <VoicePanel voices={voices} voice={voice} speed={speed} hasTts={hasTts} generating={generatingTts} onChange={(nextVoice, nextSpeed) => { setVoice(nextVoice); setSpeed(nextSpeed) }} onGenerate={generateVoice} />}
-          {canvasTab === 'subtitle' && <SubtitlePanel style={subtitleStyle} onChange={setSubtitleStyle} />}
-          {canvasTab === 'export' && <ExportPanel projectId={projectId} hasVideo={!!document} plan={plan} state={exportState} onExportMp4={exportMp4} />}
-          {canvasTab === 'history' && <VersionPanel projectId={projectId} onRestored={applyProject} />}
-        </div>}
+        {!canvasCollapsed && (
+          <div className="canvas-body">
+            {tab === "preview" && (
+              <>
+                <div className="canvas-preview">
+                  <Preview
+                    projectId={projectId}
+                    document={document}
+                    previewRevision={previewRevision}
+                    currentSceneId={sceneId}
+                    currentShotId={shotId}
+                    onScene={setSceneId}
+                    onShot={selectShot}
+                    onTarget={selectTarget}
+                    onEdit={edit}
+                    compileState={compileState}
+                    qualityIssues={issues}
+                  />
+                </div>
+                {document && (
+                  <ShotTimeline
+                    document={document}
+                    sceneId={sceneId}
+                    shotId={shotId}
+                    onSelect={selectShot}
+                  />
+                )}
+              </>
+            )}
+            {tab === "voice" && (
+              <VoicePanel
+                voices={voices}
+                voice={voice}
+                speed={speed}
+                hasTts={hasTts}
+                generating={generatingTts}
+                onChange={(v, s) => {
+                  setVoice(v);
+                  setSpeed(s);
+                }}
+                onGenerate={generateVoice}
+              />
+            )}{" "}
+            {tab === "subtitle" && (
+              <SubtitlePanel
+                style={subtitleStyle}
+                onChange={setSubtitleStyle}
+              />
+            )}{" "}
+            {tab === "music" && (
+              <MusicPanel projectId={projectId} document={document} busy={generatingTts} onUpload={uploadMusic} onChange={changeAudioPlan} />
+            )}{" "}
+            {tab === "quality" && (
+              <div className="quality-panel">
+                <div className="spread">
+                  <strong>自动质量门禁</strong>
+                  <button
+                    onClick={() => void runQuality(true)}
+                    disabled={qualityBusy}
+                  >
+                    {qualityBusy ? "检查中…" : "检查并草稿渲染"}
+                  </button>
+                </div>
+                <p>语义镜头、lint、validate、inspect、动画时间线与草稿渲染。</p>
+                {quality && (
+                  <>
+                    <b
+                      className={
+                        quality.passed ? "quality-pass" : "quality-fail"
+                      }
+                    >
+                      {quality.passed ? "全部通过" : "需要修复"}
+                    </b>
+                    {issues.map((i: any, n: number) => (
+                      <button
+                        key={n}
+                        className="quality-issue"
+                        onClick={() => {
+                          if (i.sceneId) setSceneId(i.sceneId);
+                          if (i.shotId) setShotId(i.shotId);
+                          setTab("preview");
+                        }}
+                      >
+                        <em>{i.severity}</em>
+                        <span>{i.message}</span>
+                      </button>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}{" "}
+            {tab === "export" && (
+              <ExportPanel
+                projectId={projectId}
+                hasVideo={!!document}
+                task={task}
+                onRender={render}
+                onCancel={() => task && cancelRender(task.id).then(setTask)}
+              />
+            )}{" "}
+            {tab === "history" && projectId && (
+              <VersionPanel projectId={projectId} onRestored={applyProject} />
+            )}
+          </div>
+        )}
       </aside>
-
-      <nav className="studio-mobile-nav"><button className={mobileTab === 'agent' ? 'is-active' : ''} onClick={() => setMobileTab('agent')}><AgentIcon name="spark" size={16} />Agent</button><button className={mobileTab === 'canvas' ? 'is-active' : ''} onClick={() => setMobileTab('canvas')}><AgentIcon name="play" size={16} />预览</button></nav>
-      <CommandPalette open={commandOpen} actions={commandActions} onClose={() => setCommandOpen(false)} />
+      <nav className="studio-mobile-nav">
+        <button onClick={() => setMobileTab("agent")}>Agent</button>
+        <button onClick={() => setMobileTab("canvas")}>导演台</button>
+      </nav>
     </div>
-  )
+  );
 }

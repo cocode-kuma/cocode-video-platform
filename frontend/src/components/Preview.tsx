@@ -1,204 +1,28 @@
-import { useEffect, useRef, useState } from 'react'
-import { Player, type PlayerRef } from '@remotion/player'
-import { VideoComposition, pageStartFrame, totalFrames } from '../remotion/VideoComposition'
-import type { ProjectDocument, SubtitleConfig } from '../remotion/schema/types'
+import { useEffect, useMemo, useState } from 'react'
+import type { DirectorDocument, Shot, VisualTarget } from '../director/types'
+import { hyperframesPreviewUrl } from '../api/studio'
 
-interface Props {
-  document: ProjectDocument | null
-  audioUrls: Record<number, string>
-  subtitleStyle: SubtitleConfig
-  currentPage: number
-  editMode: boolean
-  onGotoPage: (index: number) => void
-  onToggleEditMode: (on: boolean) => void
-  onSubmitEdit: (instruction: string, pageId?: string, elementId?: string) => void
-  onCancelEdit: () => void
-}
+interface Props { projectId?:string; document:DirectorDocument|null; previewRevision?:string|number; currentSceneId?:string;currentShotId?:string;onScene:(id:string)=>void;onShot:(sceneId:string,shotId:string)=>void;onTarget:(sceneId:string,targetId:string)=>void;onEdit:(instruction:string,sceneId:string,shotId?:string)=>void|Promise<void>;compileState?:string;qualityIssues?:Array<{severity:string;message:string;sceneId?:string;shotId?:string}> }
 
-function elementText(doc: ProjectDocument, pageId: string, elementId: string): string {
-  const page = doc.pages.find((p) => p.id === pageId)
-  const el = page?.elements.find((e) => e.id === elementId)
-  if (!el) return ''
-  const p = el.props || {}
-  const cand = p.text ?? p.value ?? p.title ?? p.caption ?? ''
-  if (cand) return String(cand)
-  if (Array.isArray(p.items)) return p.items.slice(0, 3).join(' / ')
-  return ''
-}
-
-export default function Preview({
-  document: doc,
-  audioUrls,
-  subtitleStyle,
-  currentPage,
-  editMode,
-  onGotoPage,
-  onToggleEditMode,
-  onSubmitEdit,
-  onCancelEdit,
-}: Props) {
-  const playerRef = useRef<PlayerRef>(null)
-  const [selected, setSelected] = useState<{ pageId: string; elementId: string; text: string } | null>(null)
-
-  // 翻页时 seek 到对应帧
-  useEffect(() => {
-    if (!doc || !playerRef.current) return
-    playerRef.current.seekTo(pageStartFrame(doc, currentPage))
-  }, [currentPage, doc])
-
-  // 切换文档时回到首页
-  useEffect(() => {
-    setSelected(null)
-    if (playerRef.current) playerRef.current.seekTo(0)
-  }, [doc?.meta.title]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleSelect = (pageId: string, elementId: string) => {
-    if (!doc) return
-    setSelected({ pageId, elementId, text: elementText(doc, pageId, elementId) })
-  }
-
-  if (!doc || doc.pages.length === 0) {
-    return (
-      <div
-        style={{
-          flex: 1,
-          display: 'grid',
-          placeItems: 'center',
-          color: 'var(--text-dim)',
-          background: 'var(--surface)',
-          borderRadius: 12,
-          border: '1px dashed var(--border)',
-        }}
-      >
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ width: 44, height: 44, margin: '0 auto 12px', display: 'grid', placeItems: 'center', border: '1px solid var(--border)', borderRadius: 12, color: 'var(--text-dim)' }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" />
-            </svg>
-          </div>
-          <div>预览区 · 生成的视频将在此实时渲染</div>
-        </div>
-      </div>
-    )
-  }
-
-  const pageCount = doc.pages.length
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0, flex: 1 }}>
-      {/* 工具条 */}
-      <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
-        <div className="row gap-8">
-          <button className="btn btn-ghost btn-sm" onClick={() => onGotoPage(Math.max(1, currentPage - 1))} disabled={currentPage <= 1}>
-            ‹ 上一页
-          </button>
-          <span className="muted" style={{ fontSize: 13, minWidth: 56, textAlign: 'center' }}>
-            {currentPage} / {pageCount}
-          </span>
-          <button className="btn btn-ghost btn-sm" onClick={() => onGotoPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage >= pageCount}>
-            下一页 ›
-          </button>
-        </div>
-        <button
-          className="btn btn-sm"
-          onClick={() => { onToggleEditMode(!editMode); if (editMode) setSelected(null) }}
-          style={{
-            background: editMode ? 'var(--accent-grad)' : 'var(--surface-2)',
-            color: editMode ? '#fff' : 'var(--text-muted)',
-            border: `1px solid ${editMode ? 'transparent' : 'var(--border)'}`,
-          }}
-        >
-          {editMode ? '点选修改中…（点元素）' : '点选修改'}
-        </button>
-      </div>
-
-      {/* 预览舞台 */}
-      <div
-        style={{
-          flex: 1,
-          minHeight: 0,
-          background: '#000',
-          borderRadius: 12,
-          overflow: 'hidden',
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: 8,
-        }}
-      >
-        <div style={{ width: '100%', height: '100%', maxWidth: '100%', maxHeight: '100%' }}>
-          <Player
-            ref={playerRef}
-            component={VideoComposition}
-            inputProps={{
-              document: doc,
-              audioUrls,
-              subtitleStyle,
-              editMode,
-              selectedElementId: selected?.elementId,
-              onSelectElement: editMode ? handleSelect : undefined,
-            }}
-            durationInFrames={totalFrames(doc)}
-            fps={doc.meta.fps}
-            compositionWidth={doc.meta.width}
-            compositionHeight={doc.meta.height}
-            style={{ width: '100%', height: '100%' }}
-            controls
-            loop
-          />
-        </div>
-
-        {/* 点选修改浮层 */}
-        {selected && (
-          <div
-            className="km-fade"
-            style={{
-              position: 'absolute',
-              left: 12,
-              right: 12,
-              bottom: 12,
-              background: 'var(--surface)',
-              border: '1px solid var(--accent)',
-              borderRadius: 12,
-              padding: 14,
-              boxShadow: 'var(--shadow)',
-            }}
-          >
-            <div className="spread" style={{ marginBottom: 8 }}>
-              <strong style={{ fontSize: 13 }}>修改选中元素</strong>
-              <button className="btn btn-sm" onClick={() => { setSelected(null); onCancelEdit() }} style={{ color: 'var(--text-dim)' }}>
-                ✕
-              </button>
-            </div>
-            {selected.text && (
-              <div className="muted" style={{ fontSize: 12, marginBottom: 8, padding: 8, background: 'var(--surface-2)', borderRadius: 6 }}>
-                当前内容：{selected.text}
-              </div>
-            )}
-            <EditInput onSubmit={(v) => { onSubmitEdit(v, selected.pageId, selected.elementId); setSelected(null) }} />
-          </div>
-        )}
-      </div>
+export default function Preview({projectId,document,previewRevision=0,currentSceneId,currentShotId,onScene,onShot,onTarget,onEdit,compileState,qualityIssues=[]}:Props){
+  const scene=document?.scenes.find(s=>s.id===currentSceneId)||document?.scenes[0]
+  const shot=scene?.shots.find(s=>s.id===currentShotId)||scene?.shots[0]
+  const [instruction,setInstruction]=useState('')
+  const [editing,setEditing]=useState(false)
+  const src=useMemo(()=>projectId?`${hyperframesPreviewUrl(projectId)}?revision=${encodeURIComponent(previewRevision)}`:'',[projectId,previewRevision])
+  useEffect(()=>{if(scene&&!currentSceneId)onScene(scene.id)},[scene,currentSceneId,onScene])
+  if(!document||!scene)return <div className="director-empty">AI 导演完成故事与镜头规划后，HyperFrames 预览会出现在这里。</div>
+  return <div className="director-preview">
+    <div className="director-statusbar"><span>HyperFrames HTML · 渲染真相</span><b>{compileState||'已编译'}</b>{qualityIssues.length>0&&<em>{qualityIssues.length} 个检查项</em>}</div>
+    <div className="director-player"><iframe title="HyperFrames preview" src={src}/><div className="director-overlay"><span>场景 {scene.order} · {scene.title}</span><strong>{shot?.type} / {shot?.framing}</strong><small>唯一焦点：{shot?.primaryFocusId}</small></div></div>
+    <div className="director-inspector">
+      <div><label>当前场景</label><select value={scene.id} onChange={e=>onScene(e.target.value)}>{document.scenes.map(s=><option key={s.id} value={s.id}>{s.order}. {s.title}</option>)}</select></div>
+      <div><label>当前镜头</label><select value={shot?.id} onChange={e=>onShot(scene.id,e.target.value)}>{scene.shots.map(s=><option key={s.id} value={s.id}>{s.order}. {shotLabel(s)}</option>)}</select></div>
+      <div><label>主焦点</label><select value={shot?.primaryFocusId} onChange={e=>onTarget(scene.id,e.target.value)}>{scene.targets.map(t=><option key={t.id} value={t.id}>{targetLabel(t)}</option>)}</select></div>
+      <div className="director-edit"><input disabled={editing} value={instruction} onChange={e=>setInstruction(e.target.value)} onKeyDown={async e=>{if(e.key==='Enter'&&instruction.trim()&&!editing){setEditing(true);try{await onEdit(instruction.trim(),scene.id,shot?.id);setInstruction('')}finally{setEditing(false)}}}} placeholder="例如：这个数字多停一秒 / 推近更克制"/><button disabled={editing} onClick={async()=>{if(instruction.trim()&&!editing){setEditing(true);try{await onEdit(instruction.trim(),scene.id,shot?.id);setInstruction('')}finally{setEditing(false)}}}}>{editing?'AI 重写并编译中…':'导演修改'}</button></div>
     </div>
-  )
+  </div>
 }
 
-function EditInput({ onSubmit }: { onSubmit: (v: string) => void }) {
-  const [v, setV] = useState('')
-  return (
-    <div className="row gap-8">
-      <input
-        className="input"
-        autoFocus
-        value={v}
-        onChange={(e) => setV(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && v.trim() && onSubmit(v.trim())}
-        placeholder="如：改成红色 / 字号变大 / 文字改为… / 换成饼图"
-      />
-      <button className="btn btn-primary btn-sm" disabled={!v.trim()} onClick={() => onSubmit(v.trim())}>
-        修改
-      </button>
-    </div>
-  )
-}
+export const shotLabel=(shot:Shot)=>({establishing:'建立全景',push_in:'推近重点',pull_out:'拉远总结',pan:'横向探索',follow:'目标跟随',data_reveal:'数据揭示',focus_hold:'焦点停留',comparison:'对比切换',continuous:'连续衔接'}[shot.type])
+export const targetLabel=(target:VisualTarget)=>String(target.content.text||target.content.title||target.content.value||target.id)

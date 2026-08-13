@@ -1,32 +1,12 @@
-# React + TypeScript + Vite
+# 酷码 V2.0 导演编辑器
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 前端围绕故事、连续场景与镜头工作。中间画布直接加载后端编译的 HyperFrames composition，底部显示镜头时间线；用户修改场景、唯一焦点、景别、速度、停留、转场、字幕、配音或配乐后，通过服务端 API 局部或完整编译。
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm install
+npm run dev
+npm test
+npm run build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+旧 `src/remotion` 目录只提供 ProjectDocument V1 类型和历史项目迁移读取，不用于新项目预览或导出。

@@ -28,7 +28,7 @@ class ProjectUpdate(BaseModel):
     theme: str | None = None
     script: Any | None = None  # dict 或 JSON 字符串
     html: str | None = None
-    document: Any | None = None  # V1.0 主数据 ProjectDocument
+    document: Any | None = None  # DirectorDocument Schema V2
     voice: str | None = None
     speed: float | None = None
     has_tts: bool | None = None
@@ -80,7 +80,7 @@ class ProjectOut(BaseModel):
 
 
 class DocRequest(BaseModel):
-    """V1.0：生成完整 ProjectDocument。"""
+    """V2.0：生成完整 DirectorDocument。"""
     topic: str
     aspect: str = "16:9"
     theme: str = "商务"
@@ -91,21 +91,34 @@ class DocRequest(BaseModel):
 
 
 class DocEditRequest(BaseModel):
-    """V1.0：增量修改文档。point_id/element_id 定位小块；都为空则走 ops 调度。"""
+    """V2.0：按场景/镜头增量修改；V1 定位字段仅供旧客户端迁移。"""
     project_id: str
     instruction: str
     page_id: str | None = None
     element_id: str | None = None
+    scene_id: str | None = None
+    shot_id: str | None = None
     use_pro: bool = False
+
+
+class EditAndCompileRequest(BaseModel):
+    """AI rewrite + incremental HyperFrames compile transaction."""
+    instruction: str = Field(min_length=1, max_length=4000)
+    scene_id: str | None = None
+    shot_id: str | None = None
+    expected_revision: int = Field(ge=0)
+    use_pro: bool = False
+    quality_mode: str = Field(default="semantic", pattern="^(semantic|full)$")
 
 
 class TtsRequest(BaseModel):
     project_id: str
     voice: str = "mimo_default"
-    speed: float = 1.0
+    speed: float = 0.92
 
 
 class ExportRequest(BaseModel):
     project_id: str
     fmt: str = "mp4"  # mp4 | html
     subtitle: bool = True
+    quality: str = "standard"

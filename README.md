@@ -1,52 +1,53 @@
-# 酷码视频工作室
+# 酷码视频工作室 V2.0
 
-一个让"想法"直接变成"视频"的 AI 创作平台——你只需要说话，AI 帮你生成一个完整的 HTML 视频文件，可以继续对话修改，也可以直接导出 MP4 发布。
+AI 镜头叙事平台：主题 → AI 编剧 → DirectorDocument V2 → AI 导演 → HyperFrames HTML/CSS/GSAP → 自动质量门禁 → 预览与 MP4。
 
-## 项目结构
+V2 不让 AI 排页面或猜坐标。AI 决定叙事节拍、连续场景、每镜唯一主焦点、景别、摄像机运动、停留和转场；确定性编译器负责画面布局、镜头目标计算与 HyperFrames 工程生成。旧 Remotion 代码只保留为 V1 数据参考，不参与新项目生成、预览或导出。
 
-```
-cocode-ai-vidio-platform/
-├── frontend/          # 前端：Vite + React + TypeScript
-├── backend/           # 后端：Python FastAPI
-│   └── data/          # SQLite 数据文件（运行时生成）
-└── docs/              # 产品文档（需求文档、开发计划书）
-```
+## 运行环境
 
-## 技术栈
+- Node.js 22+
+- Python 3.12+
+- FFmpeg
+- Chrome、Edge 或 `npx hyperframes browser ensure` 安装的浏览器
 
-| 层 | 技术 | 说明 |
-| --- | --- | --- |
-| 前端 | Vite + React + TypeScript | 对话创作界面、HTML 视频实时预览 |
-| 后端 | Python FastAPI | 项目、会话、导出等 API |
-| 数据库 | SQLite | 开发期存储，V1.0 换 PostgreSQL |
-| AI | 待接入 | MiMo-V2.5 基础版（计划） |
-| 部署 | 单机裸跑 | 单体部署 |
+```powershell
+cd backend
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
 
-## 快速开始
-
-### 前端
-
-```bash
-cd frontend
+cd ..\frontend
 npm install
 npm run dev
 ```
 
-### 后端
+## V2 工程结构
 
-```bash
+每个项目在 `backend/media/<project-id>/hyperframes/` 下拥有独立工程：
+
+- `index.html`：根 composition，也是预览和导出的最终真相
+- `compositions/*.html`：连续场景 sub-compositions
+- `director.json`：DirectorDocument Schema V2
+- `DESIGN.md`：颜色、字体、构图、运动语言和禁用模式
+- `assets/`：旁白、音乐、图片和本地 GSAP 运行时
+- `logs/`、`tasks/`、`renders/`：质量记录、持久化任务和 MP4
+
+## 验证
+
+```powershell
 cd backend
-python -m venv .venv
-.venv\Scripts\activate   # Windows
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+$env:PYTHONPATH='.'
+python -m unittest discover -s tests -v
+
+cd ..\frontend
+npm test
+npm run build
+
+cd ..\backend\media\v2-sample\hyperframes
+npx hyperframes check --json --samples 13 --at-transitions
+npx hyperframes render --quality draft --workers 1 --strict --output renders/sample.mp4
 ```
 
-## API 文档
+API 文档：`http://localhost:8000/docs`。
 
-后端启动后访问 `http://localhost:8000/docs` 查看 Swagger 文档。
-
-## 产品文档
-
-- [产品需求文档](docs/产品需求文档.md)
-- [完整产品开发计划书](docs/开发计划书.md)
+编辑器采用故事结构、HyperFrames 预览和镜头时间线三层工作区；字幕样式、配音、配乐、水印、画幅和编码均写入 DirectorDocument 或编译清单。媒体上传只接受固定扩展名、大小受限的项目内文件。

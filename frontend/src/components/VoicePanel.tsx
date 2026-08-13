@@ -11,9 +11,9 @@ interface Props {
 }
 
 const SPEEDS = [
-  { v: 0.8, label: '慢' },
-  { v: 1.0, label: '正常' },
-  { v: 1.25, label: '快' },
+  { v: 0.82, label: '舒缓' },
+  { v: 0.92, label: '自然' },
+  { v: 1.08, label: '明快' },
 ]
 
 export default function VoicePanel({ voices, voice, speed, hasTts, generating, onChange, onGenerate }: Props) {
@@ -64,7 +64,7 @@ export default function VoicePanel({ voices, voice, speed, hasTts, generating, o
         )}
       </button>
       <div className="dim" style={{ fontSize: 12 }}>
-        配音会自动对齐每一页的切换时间
+        配音会按真实语速生成，并自动对齐场景时间
       </div>
     </div>
   )

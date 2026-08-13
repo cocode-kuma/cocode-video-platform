@@ -1,5 +1,6 @@
-"""媒体工具：WAV 时长解析等。"""
+"""媒体工具：WAV 时长解析和确定性语速处理。"""
 
+import subprocess
 import struct
 
 
@@ -20,3 +21,22 @@ def wav_duration(wav: bytes) -> float:
         return data_size / (sample_rate * channels * bits / 8)
     except (struct.error, IndexError):
         return 0.0
+
+
+def retime_wav(wav: bytes, speed: float) -> bytes:
+    """Apply the requested speech rate to WAV bytes without changing pitch."""
+    speed = max(0.5, min(2.0, float(speed or 1.0)))
+    if abs(speed - 1.0) <= 0.005:
+        return wav
+    result = subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "wav", "-i", "pipe:0", "-filter:a", f"atempo={speed:.4f}", "-f", "wav", "pipe:1"],
+        input=wav,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=120,
+        check=False,
+    )
+    if result.returncode or not result.stdout.startswith(b"RIFF"):
+        detail = result.stderr.decode("utf-8", errors="replace")[-500:]
+        raise RuntimeError(f"配音语速处理失败：{detail or 'FFmpeg 未返回 WAV'}")
+    return result.stdout
