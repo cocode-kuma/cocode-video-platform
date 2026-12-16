@@ -1,0 +1,29 @@
+.foyer .vf-recent{order:5;width:min(100%,1040px);align-self:center;overflow:auto;flex:none;padding:16px 0;color:var(--ui-secondary)}
+.vf-recent>*{flex:none}
+.foyer .composer{view-transition-name:forge-composer}
+.foyer .sidebar .shelf-title .vf-tool{display:inline-flex;margin-left:12px}
+.foyer.shelf-works .sidebar{width:min(94vw,1040px)}
+.foyer.shelf-works .project-row{position:relative;align-items:center;gap:4px;min-width:0}
+.vf-actions{display:flex;gap:4px;align-items:center}
+.studio .vf-actions button{width:32px;min-height:32px;border:none;background:transparent}
+.foyer.gallery.shelf-works .project-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(264px,100%),1fr));gap:16px;align-content:start}
+.gallery.shelf-works .project-row{display:grid;grid-template-columns:1fr auto;padding:0 0 8px;border:1px solid var(--vf-line);background:var(--ui-card);border-radius:16px}
+.foyer.gallery.shelf-works .project-item{display:flex;flex-direction:column;grid-column:1/-1;width:100%;padding:0;align-items:stretch;overflow:hidden;border-radius:16px 16px 0 0}
+.foyer.gallery .project-item>span:not(.vf-cover){padding:0 12px;width:100%;display:grid;text-align:left;gap:4px}
+.gallery .project-item .vf-cover{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--vf-soft);border-radius:14px 14px 0 0}
+.gallery .project-item .vf-placeholder{display:grid;place-items:center;color:var(--ui-secondary);background:linear-gradient(140deg,var(--control),var(--vf-soft))}
+.gallery .vf-actions{padding-left:8px}
+.gallery .project-menu-trigger{opacity:1;margin-right:8px}
+.gallery .project-item>.spin{position:absolute;top:12px;right:12px}
+.foyer.shelf-works .project-list>:is(.error-banner,.empty-projects){grid-column:1/-1}
+.foyer.shelf-works .empty-projects{padding-block:48px}
+.foyer.shelf-works .phase-filter{min-width:0}
+.foyer.shelf-works .sidebar .search{min-width:0}
+@media(max-width:740px){
+ .foyer.shelf-works:not(.gallery) .project-row{flex-wrap:wrap}
+ .foyer.shelf-works:not(.gallery) .vf-actions{order:3;width:100%}
+ .foyer .shelf-title h2{font-size:20px}
+ .foyer .sidebar .shelf-title .vf-tool{margin-left:0}
+ .foyer.shelf-works .sidebar .new-project{padding:0 8px}
+}
+@media(max-height:540px){.foyer.shelf-works .sidebar{top:60px;height:calc(100dvh - 124px);gap:4px;padding:12px;grid-template-rows:auto auto minmax(52px,1fr)}}

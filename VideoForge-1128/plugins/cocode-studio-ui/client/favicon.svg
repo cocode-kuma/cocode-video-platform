@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x2=".65" y2="1"><stop stop-color="#41d9ff"/><stop offset="1" stop-color="#0361ed"/></linearGradient>
+    <linearGradient id="fold" x1=".7" y1="0" x2=".35" y2="1"><stop stop-color="#8574ff"/><stop offset=".55" stop-color="#364ffa"/><stop offset="1" stop-color="#06339f"/></linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M3 12Q1 8 6 8H17Q21 8 23 12L38 45L32 57H29Q25 57 23 53Z"/>
+  <path fill="url(#fold)" d="M23 53Q26 57 29 49L44 12Q46 8 50 8H60Q63 8 61 12L41 53Q39 57 35 57H29Q25 57 23 53Z"/>
+  <path fill="#168bff" d="M50 43Q50 40 53 42L62 48Q64 49.5 62 51L53 57Q50 59 50 56Z"/>
+</svg>

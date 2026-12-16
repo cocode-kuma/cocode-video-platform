@@ -1,0 +1,35 @@
+@media(min-width:1280px){
+  .editor>.sidebar{transition:width .24s var(--motion-ease),padding .24s var(--motion-ease),opacity .18s var(--motion-ease)}
+  .editor.folded>.sidebar{width:0;min-width:0;padding-inline:0;opacity:0;visibility:hidden;border:none}
+}
+.vf-skeleton{height:80px;background:var(--ui-border);border-radius:16px}
+@media(prefers-reduced-motion:no-preference){
+  .vf-skeleton{animation:vf-loading .8s ease-in-out infinite alternate}
+  @keyframes vf-loading{to{opacity:.35}}
+  ::view-transition-group(forge-composer){animation-duration:.3s;animation-timing-function:var(--motion-ease)}
+}
+.editor .studio-view-bar{align-items:center;gap:12px}
+.editor.split .studio-workspace{display:grid;gap:0;grid-template-rows:minmax(0,1fr)}
+.editor.split .studio-workspace>:is(.preview-panel,.chat-panel){width:100%;max-width:none;min-width:0;padding-inline:12px}
+.editor.split .studio-workspace>.chat-panel{padding-inline:0}
+.editor .vf-resize{touch-action:none;cursor:col-resize;display:grid;place-items:center}
+.vf-resize:before{content:"";height:56px;width:4px;border-radius:4px;background:var(--vf-line)}
+.vf-resize:is(:hover,:focus-visible):before{background:var(--vf-accent)}
+.split .composer-wrap{padding:8px}
+.split .composer textarea{padding:12px}
+.split .composer-foot,.split .creative-hint,.split .vf-aspects{display:none}
+.editor .preview-workbench-toolbar{flex-wrap:wrap;gap:6px}
+.editor .preview-workbench-toolbar select{max-width:148px}
+.editor.split .welcome .inspiration[class] .inspiration-art{max-height:132px}
+.studio.split .welcome .inspiration[class]>small{display:none}
+.studio.split .chat-panel .welcome{padding-inline:16px}
+.studio.split .welcome h1{font-size:24px}
+.editor .studio-workspace>[role=tabpanel]:not([hidden]),.editor .review-player,.editor .storyboard-list>*{animation:slide-frame var(--vf-in) backwards}
+.editor .storyboard-list>:nth-child(2){animation-delay:60ms}
+.editor .storyboard-list>:nth-child(3){animation-delay:120ms}
+.editor .storyboard-list>:nth-child(4){animation-delay:180ms}
+.editor .preview-screen{overflow:hidden}
+.editor .composer{view-transition-name:forge-composer}
+.editor .composer-wrap{max-height:55dvh;overflow:auto}
+.editor .composer-wrap:has([aria-expanded=true]){overflow:visible}
+@media(max-width:640px){.editor .composer-foot{display:none}}

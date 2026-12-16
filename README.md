@@ -1,5 +1,13 @@
 # 酷码视频工作室 V2.0
 
+## VideoForge 2.0.0 Beta
+
+新版入口：[VideoForge-1128](VideoForge-1128/README.md) · [部署说明](VideoForge-1128/DEPLOYMENT.md)
+
+在 `VideoForge-1128/` 内运行 `npm ci`，按说明配置本地 `.env` 后执行 `npm start`。字幕合成需要 FFmpeg 支持 libass（`ass` 滤镜），可用 `FFMPEG_PATH` 指定。不要提交密钥或用户工程。
+
+本版增加浅色开屏、双栏创作、时间点改稿、任务恢复和技能历史压缩。原始分支的前后端保留在根目录，以下说明适用于原工程。
+
 AI 镜头叙事平台：主题 → AI 编剧 → DirectorDocument V2 → AI 导演 → HyperFrames HTML/CSS/GSAP → 自动质量门禁 → 预览与 MP4。
 
 V2 不让 AI 排页面或猜坐标。AI 决定叙事节拍、连续场景、每镜唯一主焦点、景别、摄像机运动、停留和转场；确定性编译器负责画面布局、镜头目标计算与 HyperFrames 工程生成。旧 Remotion 代码只保留为 V1 数据参考，不参与新项目生成、预览或导出。
