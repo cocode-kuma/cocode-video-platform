@@ -1,0 +1,25 @@
+:root{--vf-accent:var(--ui-blue);--vf-line:var(--ui-border);--vf-soft:var(--ui-fill);--vf-round:12px;--vf-in:.32s cubic-bezier(.2,.75,.25,1)}
+.studio :is(.vf-tool,.split-switch,.vf-aspects button,.vf-assist button,.vf-recent button,.preview-workbench-toolbar select){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--vf-line);background:var(--ui-card);
+ color:var(--ui-secondary);padding:0 12px;font-size:13px;font-weight:500;line-height:1.3;min-height:36px;border-radius:var(--vf-round);transition:background var(--vf-in),color var(--vf-in),transform var(--vf-in)
+}
+.studio .vf-tool{width:36px;flex:none;padding:0}
+.vf-tool svg{width:16px;height:16px}
+.studio :is(.vf-tool,.split-switch,.vf-aspects button,.vf-assist button,.vf-recent button):is(:hover,[aria-pressed=true]){background:var(--control);color:var(--vf-accent)}
+.vf-count{font-variant-numeric:tabular-nums}
+.vf-assets,.vf-assets>div,.vf-assist,.vf-aspects,.vf-recent{display:flex;align-items:center;gap:8px}
+.vf-assets{overflow:auto;padding:4px 12px 12px}
+.vf-assets>div{background:var(--vf-soft);border-radius:12px;flex:none;padding:4px}
+.vf-assets :is(img,video){width:44px;height:36px;object-fit:cover;border-radius:8px}
+.vf-assets span,.vf-recent button span{max-width:132px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.vf-assist{flex-wrap:wrap;font-size:13px;color:var(--ui-secondary)}
+.vf-assist:not(:empty){padding:8px 12px 0}
+.vf-aspects{gap:2px}
+.studio .vf-aspects button{padding:0 8px;border-color:transparent;background:none;font-variant-numeric:tabular-nums}
+.studio .composer-wrap{position:relative}
+.studio .composer-options,.studio .composer-bottom{flex-wrap:wrap;gap:8px}
+.studio .vf-drop{position:absolute;z-index:10;inset:0;pointer-events:none;background:var(--control);border:2px dashed var(--vf-accent);border-radius:20px;display:grid;place-items:center;font-size:18px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .studio :is(.generate-button,.auth-submit,.workbench-export):hover{translate:0 -2px}
+}
+@media(max-width:620px){.studio .composer-options{gap:4px}.studio .vf-aspects{display:none}.studio .vf-assist{font-size:12px}}
